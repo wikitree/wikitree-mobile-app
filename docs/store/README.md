@@ -20,6 +20,7 @@ search, tablet layout, seven languages).
 | `screenshots/ios/` | App Store iPhone 6.9" screenshots, 1320 × 2868 (taken mid-November, kept outside the repo; **retake** to show WBE, Genie and voice search) |
 | `screenshots/ipad/` | App Store 13" iPad screenshots, 2064 × 2752, if iPad stays (**not taken yet**) |
 | `tools/` | Screenshot framing and the feature graphic (see `tools/README.md`) |
+| `upload-setup.md` | Setting up the GitHub workflows that upload builds to TestFlight and Google Play |
 
 ## Decisions needed (Ian / WikiTree)
 
@@ -51,11 +52,13 @@ search, tablet layout, seven languages).
 
 ## Code changes still needed before submitting (not made here)
 
-- Release signing key for Android (kept out of the repo); `android/app/testing.keystore` is test-only.
+- Release signing key for Android: done as repository secrets used by the Google Play workflow (see
+  `upload-setup.md`); `android/app/testing.keystore` stays test-only.
 - Add `PrivacyInfo.xcprivacy` to the TreeApps and BirthdayWidget targets (the widget's copy can leave out
   the collected data types, which only the app sends).
-- Add `ITSAppUsesNonExemptEncryption = NO` to the iOS Info.plist.
-- Real version numbers (Android `versionName` is `0.1.<CI run>`, iOS `MARKETING_VERSION` 0.1).
+- ~~Add `ITSAppUsesNonExemptEncryption = NO` to the iOS Info.plist.~~ Done.
+- Real version numbers: the store workflows set them from the tag or the version typed when running
+  them (see `upload-setup.md`). Test builds keep `0.1.<CI run>`.
 - Check the Play target API level required at submission time (the app targets 35).
 - The WBE build the app ships with comes from WBE's preview release (`shared/wbe.lock`). Lock the build
   you test for submission, and check its features and hosts against `data-safety-and-privacy-labels.md`.
