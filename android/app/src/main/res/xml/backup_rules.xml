@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and earlier: what Auto Backup leaves out. The WikiTree Browser Extension's settings
+     (wbe_sync, wbe_local) can hold the member's own AI key, so they stay on this phone only. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="wbe_sync.xml" />
+    <exclude domain="sharedpref" path="wbe_local.xml" />
+</full-backup-content>

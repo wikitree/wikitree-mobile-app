@@ -1,0 +1,178 @@
+<resources>
+    <!-- Translations are in values-xx/strings.xml; see docs/translations.md. "Tree Apps" and "Tree App"
+         are WikiTree's own names for the apps and stay in English. -->
+    <string name="app_name" translatable="false">Tree Apps</string>
+    <string name="choose_app" translatable="false">Tree App</string>
+    <string name="change_person">Person</string>
+    <string name="person_prompt">WikiTree ID, e.g. Windsor-1</string>
+    <string name="go">Go</string>
+    <string name="cancel">Cancel</string>
+    <string name="menu">More</string>
+    <string name="menu_login">Log in to WikiTree</string>
+    <string name="menu_logout">Log out of WikiTree</string>
+    <string name="menu_reload">Reload</string>
+    <string name="menu_profile">Open profile</string>
+    <string name="menu_browser">Open this page in browser</string>
+    <string name="menu_show_bars">Show WikiTree page bars</string>
+    <string name="menu_hide_bars">Hide WikiTree page bars</string>
+    <string name="menu_auto_landscape">Landscape for wide charts</string>
+    <string name="controls">Show or hide this app\'s controls</string>
+    <string name="controls_hint">This app\'s controls are hidden. Tap ⚙ or swipe down on the green bar to show them.</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline">Tree Apps couldn\'t reach WikiTree. Check your Wi-Fi or mobile data, then try again.</string>
+    <string name="retry">Retry</string>
+    <string name="done">Done</string>
+    <string name="open_in_browser">Browser</string>
+    <string name="people_title">People</string>
+    <!-- The start screen's title bar. The home-screen label stays app_name, which has to be short. -->
+    <string name="start_title" translatable="false">WikiTree Tree Apps</string>
+    <string name="logged_in_as">Logged in as</string>
+    <string name="log_in_again">Log in to WikiTree</string>
+    <string name="login_title">Log in to WikiTree</string>
+    <string name="login_email">Email</string>
+    <string name="login_password">Password</string>
+    <string name="login_note">Your email and password go only to WikiTree. The app does not keep them.</string>
+    <string name="login_go">Log in</string>
+    <string name="login_busy">Logging in…</string>
+    <string name="login_web">Web page</string>
+    <string name="login_refused">WikiTree did not log you in.</string>
+    <string name="login_no_page">The WikiTree login page did not open. Try the web page instead.</string>
+    <string name="login_failed">The login did not go through. Check the connection and try again.</string>
+    <string name="open_profile_of">Open the WikiTree profile of %1$s</string>
+    <string name="people_saved">Saved</string>
+    <string name="people_recent">Recent</string>
+    <string name="people_saved_empty">Tap ☆ next to a person to keep them here.</string>
+    <string name="people_recent_empty">People you look at appear here.</string>
+    <string name="save_person">Save %1$s</string>
+    <string name="unsave_person">Unsave %1$s</string>
+    <string name="remove_saved">Remove from Saved</string>
+    <string name="remove_recent">Remove from Recent</string>
+    <string name="clear_recent">Clear all Recent</string>
+    <string name="menu_all_apps">All Tree Apps…</string>
+    <string name="person_menu_profile">WikiTree profile</string>
+    <string name="menu_save">Save</string>
+    <string name="menu_unsave">Unsave</string>
+    <string name="menu_share_link">Share profile link</string>
+    <string name="menu_copy_id">Copy WikiTree ID</string>
+    <string name="menu_copied">Copied %1$s</string>
+    <string name="menu_share_text">%1$s (%2$s) on WikiTree: %3$s</string>
+    <string name="menu_read_bio">Read biography</string>
+    <string name="menu_listen">Listen to biography</string>
+    <string name="bio_listen">Listen</string>
+    <string name="bio_listen_long">Read the biography aloud</string>
+    <string name="bio_fetching">Getting the biography…</string>
+    <string name="bio_reading">Reading the biography of %1$s</string>
+    <string name="bio_paused">Paused: %1$s</string>
+    <string name="bio_pause">Pause</string>
+    <string name="bio_resume">Play</string>
+    <string name="bio_stop">Stop</string>
+    <string name="bio_close">Close</string>
+    <string name="bio_private">This biography is private. Log in to WikiTree to hear it if you are on its Trusted List.</string>
+    <string name="bio_empty">This profile has no biography to read yet.</string>
+    <string name="bio_failed">The biography could not be loaded. Check the connection and try again.</string>
+    <string name="bio_no_voice">This phone has no text-to-speech voice. Add one in Settings, Text-to-speech output.</string>
+    <string name="menu_home">Home</string>
+    <string name="menu_people">Saved and recent people</string>
+    <string name="menu_share">Share this chart</string>
+    <string name="menu_print">Print or save as PDF</string>
+    <string name="share_title">Share chart</string>
+    <string name="share_failed">Couldn\'t capture the chart.</string>
+    <string name="shortcut_new">Change person</string>
+    <string name="find_hint">Name or WikiTree ID</string>
+    <string name="find_go">Find</string>
+    <!-- Voice search in the name search. -->
+    <string name="genie_which">Which %1$s do you mean?</string>
+    <string name="genie_hint">Ask Genie anything</string>
+    <string name="genie_ask">Ask</string>
+    <string name="genie_ask_long">Ask Genie, the WikiTree Browser Extension\'s assistant</string>
+    <string name="voice_search">Search by voice. Touch and hold to choose the language.</string>
+    <string name="voice_prompt">Say a name, such as “John Smith, born 1850 in Yorkshire”</string>
+    <string name="voice_language_title">Voice search language</string>
+    <string name="voice_phone_language">%1$s (phone)</string>
+    <string name="voice_language_set">Voice search will listen for %1$s.</string>
+    <string name="voice_unavailable">This phone has no speech recognition for voice search.</string>
+    <string name="voice_no_name">No name was heard in “%1$s”. Try again, or type it.</string>
+    <string name="find_any_place">Nobody matched that place, so these matches are from any place.</string>
+    <string name="find_none_more">Nobody found for “%1$s”. Try without the year or place.</string>
+    <string name="find_no_name">Add a name to search for, such as “John Smith, born 1850”.</string>
+    <string name="find_matches">Matches</string>
+    <string name="find_searching">Searching WikiTree…</string>
+    <string name="find_failed">The search did not work. Check the connection and try again.</string>
+    <string name="find_none">Nobody found for “%1$s”. Try a first name and a last name.</string>
+    <string name="find_more">Showing %1$d of %2$d. Add a first name to narrow it down.</string>
+    <string name="start_apps">Tree Apps for %1$s</string>
+    <string name="born_title">Anniversaries</string>
+    <string name="born_header">Anniversaries, %1$s</string>
+    <string name="born_show_all">Show all %1$d</string>
+    <string name="born_nobody">Nobody on your watchlist was born or died on this day.</string>
+    <string name="born_widget_nobody">No births or deaths on your watchlist today.</string>
+    <string name="born_more">and %1$d more</string>
+    <string name="born_in">born %1$d</string>
+    <string name="died_in">died %1$d</string>
+    <string name="born_short">Born %1$d</string>
+    <string name="died_short">Died %1$d</string>
+    <string name="born_badge">b.</string>
+    <string name="died_badge">d.</string>
+    <string name="born_label">Born</string>
+    <string name="died_label">Died</string>
+    <string name="count_today">%1$d today</string>
+    <string name="years_chip">%1$d yrs</string>
+    <plurals name="born_years_ago">
+        <item quantity="one">born %1$d · %2$d year ago</item>
+        <item quantity="other">born %1$d · %2$d years ago</item>
+    </plurals>
+    <plurals name="died_years_ago">
+        <item quantity="one">died %1$d · %2$d year ago</item>
+        <item quantity="other">died %1$d · %2$d years ago</item>
+    </plurals>
+    <plurals name="count_births">
+        <item quantity="one">%1$d birth</item>
+        <item quantity="other">%1$d births</item>
+    </plurals>
+    <plurals name="count_deaths">
+        <item quantity="one">%1$d death</item>
+        <item quantity="other">%1$d deaths</item>
+    </plurals>
+    <string name="watchlist_status">Watchlist: %1$s people, updated %2$s. Tap to refresh.</string>
+    <string name="watchlist_none">Tap to load your watchlist.</string>
+    <string name="watchlist_loading">Loading your watchlist. This can take a minute or two…</string>
+    <string name="watchlist_failed">The watchlist did not load. Check the connection and tap to try again.</string>
+    <string name="watchlist_logged_out">Not logged in to WikiTree. Open a Tree App, log in, then tap to try again.</string>
+    <string name="watchlist_suggestions">From your watchlist</string>
+    <string name="notify_on">Daily anniversaries notification: on. Tap to turn off.</string>
+    <string name="notify_off">Daily anniversaries notification: off. Tap to turn on.</string>
+    <string name="widget_description">People on your WikiTree watchlist who were born or died on this day.</string>
+    <string name="widget_no_watchlist">Open WikiTree Tree Apps and load your watchlist.</string>
+    <!-- Shown as "✪ Notable" on a search match WikiTree counts as notable without naming a category. -->
+    <string name="notable">Notable</string>
+    <!-- Words shared/shell.js puts on the Tree Apps page itself, handed to it by
+         MainActivity.shellTextJs (iOS: ShellModel.shellText). A new one is added here, there and in
+         shell.js. %s stands for a number or an age such as "5 min ago". -->
+    <string name="shell_about_numbers">About these numbers</string>
+    <string name="shell_about_xtree">About the X-chromosome tree</string>
+    <string name="shell_biocheck_on">Bio Check: on</string>
+    <string name="shell_biocheck_off">Bio Check: off</string>
+    <string name="shell_age_now">just now</string>
+    <string name="shell_age_minutes" formatted="false">%s min ago</string>
+    <string name="shell_age_hours" formatted="false">%s h ago</string>
+    <string name="shell_saved_note" formatted="false">Saved data from %s. Tap to update</string>
+    <string name="shell_saved_chip" formatted="false">Saved %s</string>
+    <string name="shell_updating">Updating…</string>
+
+    <!-- WikiTree Browser Extension menu in the page sheet. The tool names stay in English, as WBE shows them. -->
+    <string name="wbe_button" translatable="false">WBE</string>
+    <string name="wbe_button_long">WikiTree Browser Extension menu</string>
+    <string name="wbe_settings">Extension settings</string>
+    <string name="wbe_turn_off">Turn off the Browser Extension</string>
+    <string name="wbe_turn_on">Turn on the Browser Extension</string>
+    <string name="wbe_not_ready">The page is still loading. Try again in a moment.</string>
+    <string name="wbe_ai_title">Send to %1$s?</string>
+    <string name="wbe_ai_message">WBE\'s AI features (Genie, Improve with AI and others) send your question, and details from the WikiTree pages they use, such as names, dates and places of the people on them, to %1$s with your own API key. %1$s\'s own terms and privacy policy apply.\n\nThe app asks once for each AI provider. To stop, remove your key in WBE\'s AI Settings.</string>
+    <string name="wbe_ai_allow">Allow</string>
+    <string name="wbe_ai_deny">Don\'t allow</string>
+    <string name="wbe_ai_refused">You didn\'t allow WBE to send this to %1$s.</string>
+    <string name="wbe_notes" translatable="false">Notes</string>
+    <string name="wbe_clipboard" translatable="false">Clipboard</string>
+    <string name="wbe_wikitable" translatable="false">Wikitable Wizard</string>
+    <string name="wbe_color_blind" translatable="false">Color Blind Simulator</string>
+</resources>
