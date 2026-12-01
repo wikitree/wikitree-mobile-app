@@ -15,9 +15,12 @@ android {
         targetSdk = 35
         // Run numbers restarted at 1 when the project moved to a fresh repo, so add 1000
         // to stay above every earlier test build and keep installing over it.
-        val build = 1000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
+        // The store upload workflow (.github/workflows/store-android.yml) sets APP_BUILD_NUMBER and
+        // APP_VERSION instead, so each Google Play upload gets a higher code and the release's version.
+        val build = System.getenv("APP_BUILD_NUMBER")?.toInt()
+            ?: (1000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt())
         versionCode = build
-        versionName = "0.1.$build"
+        versionName = System.getenv("APP_VERSION") ?: "0.1.$build"
     }
 
     // Lists the app's languages (one per res/values-xx folder) for Android 13's per-app language
@@ -36,6 +39,17 @@ android {
             keyAlias = "testing"
             keyPassword = "android"
         }
+        // WikiTree's private upload key for Google Play. Only the store upload workflow sets these,
+        // from repository secrets (docs/store/upload-setup.md); the key never goes in the repo.
+        val uploadKeystore = System.getenv("UPLOAD_KEYSTORE_FILE")
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -44,7 +58,7 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("testing")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("testing")
         }
     }
 

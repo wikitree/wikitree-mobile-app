@@ -5,6 +5,10 @@
 	<!-- Keys Xcode can't generate from build settings; merged with the generated Info.plist. -->
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<!-- The app only uses Apple's standard HTTPS, which is exempt from export rules. Saying so here
+	     stops App Store Connect asking the export compliance question for every TestFlight build. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- WT+ Maps shows a map from plus.wikitree.com in a frame. That server offers only TLS 1.2
 	     without forward secrecy, which App Transport Security refuses, so the frame stayed blank.
 	     Allow that one host without forward secrecy (it is still HTTPS with a valid certificate). -->

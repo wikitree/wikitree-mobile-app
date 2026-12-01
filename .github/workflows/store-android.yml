@@ -1,0 +1,138 @@
+name: Upload to Google Play
+
+# Builds a signed Android App Bundle (AAB) and uploads it to Google Play's internal testing track.
+# Run it by hand (Actions > Upload to Google Play > Run workflow) or by pushing a tag like v1.0.0.
+#
+# It does nothing until WikiTree has added the secrets in docs/store/upload-setup.md:
+#   - no upload key secrets: the run stops at "Check setup" with a note, and builds nothing;
+#   - upload key but no PLAY_SERVICE_ACCOUNT_JSON: it builds the signed AAB and keeps it as a
+#     download on the run page (Google wants the very first AAB uploaded by hand);
+#   - both: it builds and uploads to Google Play.
+#
+# The test APK workflow (android.yml) is separate and unchanged.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version people see, like 1.0.0 (blank: repository variable APP_VERSION, else 1.0.0)"
+        required: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# One upload at a time, so two runs never race for the same version code.
+concurrency:
+  group: store-android
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check setup
+    runs-on: ubuntu-latest
+    outputs:
+      sign: ${{ steps.check.outputs.sign }}
+      upload: ${{ steps.check.outputs.upload }}
+    steps:
+      - id: check
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::notice::Google Play upload is not set up yet (the ANDROID_UPLOAD_* secrets are missing), so nothing was built. See docs/store/upload-setup.md."
+            echo "Google Play upload is not set up yet, so nothing was built. See docs/store/upload-setup.md." >> "$GITHUB_STEP_SUMMARY"
+            echo "sign=false" >> "$GITHUB_OUTPUT"; echo "upload=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "sign=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so the signed AAB is kept on the run page for a manual upload instead of being sent to Google Play."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build and upload
+    needs: check
+    if: needs.check.outputs.sign == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          VAR_VERSION: ${{ vars.APP_VERSION }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="${INPUT_VERSION:-${VAR_VERSION:-1.0.0}}"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::Version '$version' must be up to three numbers, like 1.0.0."
+            exit 1
+          fi
+          # Minutes since 2026-01-01 UTC, plus 100000 to stay above the test builds' codes. It goes up
+          # with every run, re-runs included, and the iOS workflow numbers its builds the same way.
+          build=$(( ( $(date -u +%s) - 1767225600 ) / 60 + 100000 ))
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "APP_BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          echo "Version $version, version code $build" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install upload key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+        run: |
+          echo -n "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+          echo "UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+
+      - name: Build signed AAB
+        working-directory: android
+        env:
+          # For the GitHub API call that finds WBE's newest preview build if the locked one is gone.
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab "../wikitree-tree-apps-$APP_VERSION-$APP_BUILD_NUMBER.aab"
+
+      - name: Remove upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wikitree-tree-apps-aab
+          path: wikitree-tree-apps-*.aab
+
+      - name: Upload to Google Play (internal testing)
+        if: needs.check.outputs.upload == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: org.wikitree.treeapps
+          releaseFiles: wikitree-tree-apps-*.aab
+          releaseName: ${{ env.APP_VERSION }} (${{ env.APP_BUILD_NUMBER }})
+          track: internal
+          # Google only accepts "draft" releases until the app has been published once. Set the
+          # repository variable PLAY_RELEASE_STATUS to "completed" after that, so testers get each
+          # build without anyone pressing a button in Play Console.
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
