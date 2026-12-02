@@ -7,8 +7,8 @@ Two GitHub Actions workflows build the app and upload it to the stores:
 | Upload to App Store Connect | `.github/workflows/store-ios.yml` | Builds and signs the iOS app (with its Anniversaries widget) and uploads it to App Store Connect. It shows in TestFlight once Apple has processed it. |
 | Upload to Google Play | `.github/workflows/store-android.yml` | Builds a signed Android App Bundle (AAB) and uploads it to the **internal testing** track. |
 
-Both run only when started by hand (**Actions** tab > pick the workflow > **Run workflow**, optionally
-typing a version like `1.0.0`) or when a tag like `v1.0.0` is pushed (which runs both). Until the
+Both run only when started by hand (**Actions** tab > pick the workflow > **Run workflow**; there is
+nothing to type) or when a tag like `v1.0.0` is pushed (which runs both). Until the
 secrets below exist, each run stops at its first step with a note saying what is missing, and builds
 nothing. The existing **Android test build** workflow (test APK on the `android-test` release) is
 separate and unchanged.
@@ -44,7 +44,6 @@ API key values can be reused.
 | `ANDROID_UPLOAD_KEY_PASSWORD` | secret | Google | The key's password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | secret | Google | The service account's JSON key, pasted as it is (not base64) |
 | `PLAY_RELEASE_STATUS` | variable (optional) | Google | Set to `completed` once the app's first release is out (see step 6 below). Until then uploads are drafts. |
-| `APP_VERSION` | variable (optional) | both | Version used when a run is started without typing one. Defaults to `1.0.0`. |
 
 To base64-encode a file on a Mac and put it straight into a secret with the GitHub CLI:
 
@@ -116,9 +115,13 @@ that.
 
 ## Releasing
 
-- **One store**: run its workflow and type the version (like `1.0.1`). Leaving it blank uses the
-  `APP_VERSION` variable, or `1.0.0`.
+The version people see comes from `MARKETING_VERSION` in `ios/TreeApps.xcodeproj/project.pbxproj`
+(Xcode: the TreeApps target > General > Version), and both stores use it. To release a new version,
+change it there first (all four lines; it must match the version in App Store Connect).
+
+- **One store**: run its workflow. There is nothing to type.
 - **Both stores**: push a tag with the version, for example `git tag v1.0.1 && git push origin v1.0.1`.
+  A tag's version wins over the project's.
 
 Build numbers (iOS build, Android version code) are set automatically from the time of the run, so each
 upload is higher than the last, re-runs included. Moving a build from testing to the public App Store or

@@ -2,7 +2,8 @@ name: Upload to App Store Connect
 
 # Builds the iOS app (with its Anniversaries widget), signs it for the App Store and uploads it to
 # App Store Connect, where it appears in TestFlight once Apple has processed it.
-# Run it by hand (Actions > Upload to App Store Connect > Run workflow) or by pushing a tag like v1.0.0.
+# Run it by hand (Actions > Upload to App Store Connect > Run workflow, nothing to type) or by
+# pushing a tag like v1.0.0.
 #
 # Modelled on the WikiTree Browser Extension's "Build and release" workflow, and it uses the same
 # secret names for the distribution certificate and App Store Connect API key, so WikiTree can use
@@ -11,10 +12,6 @@ name: Upload to App Store Connect
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version people see, like 1.0.0 (blank: repository variable APP_VERSION, else 1.0.0)"
-        required: false
   push:
     tags: ["v*"]
 
@@ -74,14 +71,17 @@ jobs:
           xcode-version: latest-stable
 
       - name: Set version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-          VAR_VERSION: ${{ vars.APP_VERSION }}
         run: |
+          # The version people see: from a tag like v1.0.1, else the iOS project's MARKETING_VERSION,
+          # so both stores show the same version and a run needs nothing typed.
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             version="${GITHUB_REF_NAME#v}"
           else
-            version="${INPUT_VERSION:-${VAR_VERSION:-1.0.0}}"
+            version="$(sed -nE 's/.*MARKETING_VERSION = ([0-9.]+);.*/\1/p' "$GITHUB_WORKSPACE/ios/TreeApps.xcodeproj/project.pbxproj" | sort -u)"
+            if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] || [ -z "$version" ]; then
+              echo "::error::ios/TreeApps.xcodeproj/project.pbxproj should have one MARKETING_VERSION, but has: $version"
+              exit 1
+            fi
           fi
           if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
             echo "::error::Version '$version' must be up to three numbers, like 1.0.0."

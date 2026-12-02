@@ -57,8 +57,8 @@ search, tablet layout, seven languages).
 - Add `PrivacyInfo.xcprivacy` to the TreeApps and BirthdayWidget targets (the widget's copy can leave out
   the collected data types, which only the app sends).
 - ~~Add `ITSAppUsesNonExemptEncryption = NO` to the iOS Info.plist.~~ Done.
-- Real version numbers: the store workflows set them from the tag or the version typed when running
-  them (see `upload-setup.md`). Test builds keep `0.1.<CI run>`.
+- Real version numbers: the store workflows take them from the iOS project's `MARKETING_VERSION`, or
+  from a tag like `v1.0.1` (see `upload-setup.md`). Test builds keep `0.1.<CI run>`.
 - Check the Play target API level required at submission time (the app targets 35).
 - The WBE build the app ships with comes from WBE's preview release (`shared/wbe.lock`). Lock the build
   you test for submission, and check its features and hosts against `data-safety-and-privacy-labels.md`.

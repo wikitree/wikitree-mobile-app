@@ -1,7 +1,8 @@
 name: Upload to Google Play
 
 # Builds a signed Android App Bundle (AAB) and uploads it to Google Play's internal testing track.
-# Run it by hand (Actions > Upload to Google Play > Run workflow) or by pushing a tag like v1.0.0.
+# Run it by hand (Actions > Upload to Google Play > Run workflow, nothing to type) or by pushing a
+# tag like v1.0.0.
 #
 # It does nothing until WikiTree has added the secrets in docs/store/upload-setup.md:
 #   - no upload key secrets: the run stops at "Check setup" with a note, and builds nothing;
@@ -13,10 +14,6 @@ name: Upload to Google Play
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version people see, like 1.0.0 (blank: repository variable APP_VERSION, else 1.0.0)"
-        required: false
   push:
     tags: ["v*"]
 
@@ -74,14 +71,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Set version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-          VAR_VERSION: ${{ vars.APP_VERSION }}
         run: |
+          # The version people see: from a tag like v1.0.1, else the iOS project's MARKETING_VERSION,
+          # so both stores show the same version and a run needs nothing typed.
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             version="${GITHUB_REF_NAME#v}"
           else
-            version="${INPUT_VERSION:-${VAR_VERSION:-1.0.0}}"
+            version="$(sed -nE 's/.*MARKETING_VERSION = ([0-9.]+);.*/\1/p' "$GITHUB_WORKSPACE/ios/TreeApps.xcodeproj/project.pbxproj" | sort -u)"
+            if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] || [ -z "$version" ]; then
+              echo "::error::ios/TreeApps.xcodeproj/project.pbxproj should have one MARKETING_VERSION, but has: $version"
+              exit 1
+            fi
           fi
           if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
             echo "::error::Version '$version' must be up to three numbers, like 1.0.0."
