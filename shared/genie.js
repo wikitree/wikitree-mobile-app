@@ -33,7 +33,18 @@
       " max-width: none !important; max-height: none !important; margin: 0 !important; border: 0 !important;" +
       " border-radius: 0 !important; box-shadow: none !important; transform: none !important; resize: none !important; }\n" +
       // (the header can't drag the window about any more)
-      "html.wt-genie-full #wbe-chat-popup .chat-popup-header { cursor: default !important; }\n";
+      "html.wt-genie-full #wbe-chat-popup .chat-popup-header { cursor: default !important; }\n" +
+      // On a tablet the windows Genie opens over itself (a chart, its results table, a biography)
+      // fill the screen too, still stacked over Genie as WBE layers them; their own × closes them.
+      // (On a phone WBE already makes them fill the screen.) Their size button has nothing to do then.
+      " @media (min-width: 600px) and (min-height: 600px) {" +
+      " html.wt-genie-full .chat-popup:not(#wbe-chat-popup), html.wt-genie-full .chat-results-popup { position: fixed !important; inset: 0 !important;" +
+      " left: 0 !important; top: 0 !important; width: auto !important; height: auto !important;" +
+      " min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;" +
+      " margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;" +
+      " transform: none !important; resize: none !important; }\n" +
+      " html.wt-genie-full .chat-popup:not(#wbe-chat-popup) .chat-popup-header, html.wt-genie-full .chat-results-popup .chat-popup-header { cursor: default !important; }\n" +
+      " html.wt-genie-full .chat-popup:not(#wbe-chat-popup) .wbe-chart-size { display: none !important; } }\n";
     (document.head || document.documentElement).appendChild(style);
   }
 

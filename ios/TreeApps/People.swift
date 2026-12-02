@@ -408,6 +408,22 @@ struct PeopleView: View {
     /// Whom the start screen's Tree Apps list is for: the last person shown, else the member.
     private var appsFor: String { currentId.isEmpty ? store.me?.id ?? "" : currentId }
 
+    /// Genie on an iPad: shown full screen rather than in a sheet (see `body`).
+    private var genieFullScreen: Binding<ShellModel.SheetURL?> {
+        Binding(get: { profile?.genie != nil && !Rotation.isPhone ? profile : nil },
+                set: { profile = $0 })
+    }
+    /// Everything else in `profile` (and Genie on a phone, where a sheet already fills the screen).
+    private var pageInSheet: Binding<ShellModel.SheetURL?> {
+        Binding(get: { profile?.genie != nil && !Rotation.isPhone ? nil : profile },
+                set: { profile = $0 })
+    }
+    private func profileClosed() {
+        if start != nil { store.findMe() }
+        // (a key may have been added in WBE's settings meanwhile)
+        genieHasKey = Genie.hasAiKey()
+    }
+
     /// The start screen while logged out: only the login button (see `loginGate`).
     private var loggedOut: Bool { start != nil && store.me == nil }
 
@@ -579,11 +595,14 @@ struct PeopleView: View {
             }
         }
         .tint(wtAccent)
-        .sheet(item: $profile, onDismiss: {
-            if start != nil { store.findMe() }
-            // (a key may have been added in WBE's settings meanwhile)
-            genieHasKey = Genie.hasAiKey()
-        }) { PageSheet(url: $0.url, listen: $0.listen, genie: $0.genie, genieHelp: $0.genieHelp) }
+        .sheet(item: pageInSheet, onDismiss: profileClosed) {
+            PageSheet(url: $0.url, listen: $0.listen, genie: $0.genie, genieHelp: $0.genieHelp)
+        }
+        // On an iPad a sheet is a box in the middle of the screen, so Genie covers the whole
+        // screen instead, as it does on a phone (its × or Done closes it).
+        .fullScreenCover(item: genieFullScreen, onDismiss: profileClosed) {
+            PageSheet(url: $0.url, listen: $0.listen, genie: $0.genie, genieHelp: $0.genieHelp)
+        }
         .sheet(isPresented: $showingGenieHelp, onDismiss: {
             let next = afterGenieHelp
             afterGenieHelp = nil
