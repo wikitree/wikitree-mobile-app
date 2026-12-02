@@ -361,7 +361,8 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 ///
 /// With `start` set it is the start screen shown when the app is opened afresh: it adds the
 /// member who is logged in, anniversaries and the list of Tree Apps, and has no Done. Its sections fold
-/// away under their headings, and stay as they were left.
+/// away under their headings, and stay as they were left. The Tree Apps need a WikiTree login, so
+/// while the member is logged out the start screen shows nothing but a big "Log in to WikiTree" button.
 struct PeopleView: View {
     struct Start {
         let apps: [(key: String, title: String)]
@@ -384,6 +385,11 @@ struct PeopleView: View {
     @State private var genieQuestion = ""
     /// A name in a Genie question that fits more than one person, waiting for "Which ... do you mean?".
     @State private var genieWhich: GenieAsk?
+    /// Whether Genie has an AI key (questions in your own words) or not (short searches).
+    @State private var genieHasKey = Genie.hasAiKey()
+    @State private var showingGenieHelp = false
+    /// What Genie's ? sheet asked for, done once the sheet has gone.
+    @State private var afterGenieHelp: (() -> Void)?
     @State private var matches: [Person] = []
     @State private var searchNote: String?
     @State private var searchRun = 0
@@ -402,8 +408,15 @@ struct PeopleView: View {
     /// Whom the start screen's Tree Apps list is for: the last person shown, else the member.
     private var appsFor: String { currentId.isEmpty ? store.me?.id ?? "" : currentId }
 
+    /// The start screen while logged out: only the login button (see `loginGate`).
+    private var loggedOut: Bool { start != nil && store.me == nil }
+
     var body: some View {
         NavigationStack {
+            Group {
+            if loggedOut {
+                loginGate
+            } else {
             List {
                 Section {
                     HStack {
@@ -439,13 +452,29 @@ struct PeopleView: View {
                                 .frame(width: 28, height: 28)
                                 .foregroundStyle(wtAccent)
                                 .accessibilityHidden(true)
-                            TextField("Ask Genie anything", text: $genieQuestion)
+                            // Without an AI key Genie understands short searches, not questions, so the
+                            // box gives an example rather than inviting any question (short, as the
+                            // phone's row has little room; the line below says why).
+                            TextField(genieHasKey ? String(localized: "Ask Genie anything")
+                                                  : String(localized: "Try “my fan chart”"),
+                                      text: $genieQuestion)
                                 .submitLabel(.send)
                                 .onSubmit(askGenie)
+                            Button { showingGenieHelp = true } label: {
+                                Image(systemName: "questionmark.circle").font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(wtAccent)
+                            .accessibilityLabel("What can I type in Genie?")
                             Button("Ask", action: askGenie)
                                 .buttonStyle(.borderedProminent)
                                 .tint(wtButton)
                                 .accessibilityLabel("Ask Genie, the WikiTree Browser Extension's assistant")
+                        }
+                        if !genieHasKey {
+                            Text("Without an AI key, Genie understands short searches, not questions. Tap ? for examples.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     if !currentId.isEmpty, start == nil {
@@ -463,21 +492,6 @@ struct PeopleView: View {
                         if openMe { row(me, match: true) }
                     } header: {
                         heading(String(localized: "Logged in as"), open: $openMe)
-                    }
-                } else if start != nil, store.meChecked {
-                    // The site ends a login now and then; logging in again is one tap away, and
-                    // the phone's password manager can fill the form.
-                    Section {
-                        Button { loggingIn = true } label: {
-                            Text("Log in to WikiTree")
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(wtButton)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
                     }
                 }
                 if !suggestions.isEmpty {
@@ -550,6 +564,8 @@ struct PeopleView: View {
                     }
                 }
             }
+            }
+            }
             .navigationTitle(start == nil ? String(localized: "People") : String(localized: "WikiTree Tree Apps"))
             .navigationBarTitleDisplayMode(.inline)
             // The start screen has the shell's green bar at the top, so the clock stays readable.
@@ -563,7 +579,31 @@ struct PeopleView: View {
             }
         }
         .tint(wtAccent)
-        .sheet(item: $profile, onDismiss: { if start != nil { store.findMe() } }) { PageSheet(url: $0.url, listen: $0.listen, genie: $0.genie) }
+        .sheet(item: $profile, onDismiss: {
+            if start != nil { store.findMe() }
+            // (a key may have been added in WBE's settings meanwhile)
+            genieHasKey = Genie.hasAiKey()
+        }) { PageSheet(url: $0.url, listen: $0.listen, genie: $0.genie, genieHelp: $0.genieHelp) }
+        .sheet(isPresented: $showingGenieHelp, onDismiss: {
+            let next = afterGenieHelp
+            afterGenieHelp = nil
+            next?()
+        }) {
+            GenieHelp(hasKey: genieHasKey) { choice in
+                afterGenieHelp = {
+                    switch choice {
+                    case .example(let text):
+                        genieQuestion = text
+                        askGenie()
+                    case .more:
+                        profile = ShellModel.SheetURL(url: Genie.page(for: appsFor), genie: "", genieHelp: "examples")
+                    case .addKey:
+                        profile = ShellModel.SheetURL(url: Genie.page(for: appsFor), genie: "", genieHelp: "ai")
+                    }
+                }
+                showingGenieHelp = false
+            }
+        }
         .confirmationDialog(String(localized: "Which \(genieWhich?.unsure ?? "") do you mean?"),
                             isPresented: Binding(get: { genieWhich != nil }, set: { if !$0 { genieWhich = nil } }),
                             titleVisibility: .visible, presenting: genieWhich) { ask in
@@ -593,6 +633,32 @@ struct PeopleView: View {
             if start != nil { store.findMe() }
         }
         .onDisappear { voice.stop() }
+    }
+
+    /// Start screen, logged out: the Tree Apps need a WikiTree login, so there is nothing to show
+    /// but a big button to log in (the phone's password manager can fill the form). Until the
+    /// cookies have been checked, just after launch, it waits rather than flash the button.
+    @ViewBuilder private var loginGate: some View {
+        VStack(spacing: 20) {
+            if store.meChecked {
+                Text("The Tree Apps need a WikiTree login.")
+                    .font(.title3)
+                    .multilineTextAlignment(.center)
+                Button { loggingIn = true } label: {
+                    Text("Log in to WikiTree")
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: 420)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(wtButton)
+            } else {
+                ProgressView()
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
     }
 
     /// The People screen (no `start`) has nothing to fold: every section is always open there.
@@ -1174,5 +1240,51 @@ struct LoginView: View {
         let done = self.done
         self.done = nil
         done?(ok)
+    }
+}
+
+/// Genie's ? on the start screen: what to type, as examples to tap (Genie's own, from WBE's chat.js),
+/// and what an AI key adds, with Genie's own help on getting one and its full list of what it
+/// understands. Mirrors PeopleDialog.genieHelp on Android.
+private struct GenieHelp: View {
+    enum Choice { case example(String), more, addKey }
+    let hasKey: Bool
+    let choose: (Choice) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(hasKey ? Genie.aiExamples : Genie.examples, id: \.self) { example in
+                        Button { choose(.example(example)) } label: { Text(verbatim: "“\(example)”") }
+                            .foregroundStyle(wtAccent)
+                    }
+                } header: {
+                    Text(hasKey ? "Genie has your AI key, so you can ask in your own words. For example (tap one to try it):"
+                                : "Without an AI key, Genie understands short searches, not questions. Searches like these work (tap one to try it):")
+                        .textCase(nil)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                }
+                if !hasKey {
+                    Section {
+                        Text("With an AI API key added in the Browser Extension's settings, Genie also takes questions in your own words, such as “Who were my great-grandparents?” or “Beacalls who emigrated to Australia”. You pay the AI company directly, usually very little, and some have free use.")
+                            .font(.callout)
+                        Button("Add an AI key") { choose(.addKey) }
+                    }
+                }
+                Section {
+                    Button("More examples") { choose(.more) }
+                }
+            }
+            .navigationTitle("What to type in Genie")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .tint(wtAccent)
+        .presentationDetents([.medium, .large])
     }
 }

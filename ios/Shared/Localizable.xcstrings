@@ -831,6 +831,46 @@
         }
       }
     },
+    "Add an AI key": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "KI-Schlüssel hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Añadir una clave de IA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ajouter une clé d’IA"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aggiungi una chiave IA"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "AI-sleutel toevoegen"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lägg till en AI-nyckel"
+          }
+        }
+      }
+    },
     "All Tree Apps": {
       "localizations": {
         "de": {
@@ -1993,6 +2033,46 @@
         }
       }
     },
+    "Genie has your AI key, so you can ask in your own words. For example (tap one to try it):": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie hat deinen KI-Schlüssel, du kannst also in deinen eigenen Worten fragen. Zum Beispiel (zum Ausprobieren antippen):"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie tiene tu clave de IA, así que puedes preguntar con tus propias palabras. Por ejemplo (toca una para probarla):"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie a votre clé d’IA : vous pouvez donc poser vos questions dans vos propres mots. Par exemple (touchez-en une pour l’essayer) :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie ha la tua chiave IA, quindi puoi chiedere con parole tue. Per esempio (toccane una per provarla):"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie heeft je AI-sleutel, dus je kunt in je eigen woorden vragen. Bijvoorbeeld (tik erop om te proberen):"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie har din AI-nyckel, så du kan fråga med dina egna ord. Till exempel (tryck på en för att prova):"
+          }
+        }
+      }
+    },
     "Getting the biography…": {
       "localizations": {
         "de": {
@@ -2673,6 +2753,46 @@
         }
       }
     },
+    "More examples": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Weitere Beispiele"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Más ejemplos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Plus d’exemples"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Altri esempi"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Meer voorbeelden"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Fler exempel"
+          }
+        }
+      }
+    },
     "Name or WikiTree ID": {
       "localizations": {
         "de": {
@@ -3349,6 +3469,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Öppna sidan i webbläsaren"
+          }
+        }
+      }
+    },
+    "Opening Genie…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie wird geöffnet…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Abriendo Genie…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ouverture de Genie…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apertura di Genie…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Genie wordt geopend…"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Öppnar Genie…"
           }
         }
       }
@@ -4833,6 +4993,46 @@
         }
       }
     },
+    "The Tree Apps need a WikiTree login.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Für die Tree Apps musst du bei WikiTree angemeldet sein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Las Tree Apps requieren iniciar sesión en WikiTree."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les Tree Apps nécessitent une connexion à WikiTree."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le Tree Apps richiedono l’accesso a WikiTree."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Voor de Tree Apps moet je bij WikiTree ingelogd zijn."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tree Apps kräver att du är inloggad på WikiTree."
+          }
+        }
+      }
+    },
     "The WikiTree login page did not open. Try the WikiTree page below.": {
       "localizations": {
         "de": {
@@ -5356,6 +5556,46 @@
         }
       }
     },
+    "Try “my fan chart”": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Z. B. „my fan chart“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "P. ej. «my fan chart»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "P. ex. « my fan chart »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ad es. «my fan chart»"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bijv. “my fan chart”"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "T.ex. ”my fan chart”"
+          }
+        }
+      }
+    },
     "Unsave": {
       "localizations": {
         "de": {
@@ -5596,6 +5836,86 @@
         }
       }
     },
+    "What can I type in Genie?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Was kann ich in Genie eingeben?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "¿Qué puedo escribir en Genie?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Que puis-je taper dans Genie ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cosa posso scrivere in Genie?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Wat kan ik in Genie typen?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vad kan jag skriva i Genie?"
+          }
+        }
+      }
+    },
+    "What to type in Genie": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Was du in Genie eingeben kannst"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Qué escribir en Genie"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Que taper dans Genie"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cosa scrivere in Genie"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Wat je in Genie kunt typen"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vad du kan skriva i Genie"
+          }
+        }
+      }
+    },
     "Which %@ do you mean?": {
       "localizations": {
         "de": {
@@ -5715,6 +6035,126 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "WikiTree-profil"
+          }
+        }
+      }
+    },
+    "With an AI API key added in the Browser Extension's settings, Genie also takes questions in your own words, such as “Who were my great-grandparents?” or “Beacalls who emigrated to Australia”. You pay the AI company directly, usually very little, and some have free use.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mit einem KI-API-Schlüssel in den Einstellungen der Browser Extension versteht Genie auch Fragen in deinen eigenen Worten, z. B. „Who were my great-grandparents?“ oder „Beacalls who emigrated to Australia“. Du bezahlst das KI-Unternehmen direkt, meist sehr wenig, und manche sind kostenlos nutzbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Con una clave de API de IA añadida en los ajustes de la Browser Extension, Genie también entiende preguntas con tus propias palabras, como «Who were my great-grandparents?» o «Beacalls who emigrated to Australia». Pagas directamente a la empresa de IA, normalmente muy poco, y algunas tienen uso gratuito."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Avec une clé d’API d’IA ajoutée dans les réglages de la Browser Extension, Genie comprend aussi des questions dans vos propres mots, comme « Who were my great-grandparents? » ou « Beacalls who emigrated to Australia ». Vous payez directement l’entreprise d’IA, en général très peu, et certaines offrent un usage gratuit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Con una chiave API di IA aggiunta nelle impostazioni della Browser Extension, Genie capisce anche domande con parole tue, come «Who were my great-grandparents?» o «Beacalls who emigrated to Australia». Paghi direttamente l’azienda di IA, di solito pochissimo, e alcune offrono un uso gratuito."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Met een AI-API-sleutel in de instellingen van de Browser Extension begrijpt Genie ook vragen in je eigen woorden, zoals “Who were my great-grandparents?” of “Beacalls who emigrated to Australia”. Je betaalt het AI-bedrijf rechtstreeks, meestal heel weinig, en sommige zijn gratis te gebruiken."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Med en AI-API-nyckel i Browser Extensions inställningar förstår Genie också frågor med dina egna ord, som ”Who were my great-grandparents?” eller ”Beacalls who emigrated to Australia”. Du betalar AI-företaget direkt, oftast väldigt lite, och vissa går att använda gratis."
+          }
+        }
+      }
+    },
+    "Without an AI key, Genie understands short searches, not questions. Searches like these work (tap one to try it):": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ohne KI-API-Schlüssel versteht Genie kurze Suchen, keine Fragen. Suchen wie diese funktionieren (zum Ausprobieren antippen; Genie versteht Englisch):"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sin clave de API de IA, Genie entiende búsquedas cortas, no preguntas. Búsquedas como estas funcionan (toca una para probarla; Genie entiende inglés):"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sans clé d’API d’IA, Genie comprend des recherches courtes, pas des questions. Des recherches comme celles-ci fonctionnent (touchez-en une pour l’essayer ; Genie comprend l’anglais) :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Senza chiave API di IA, Genie capisce ricerche brevi, non domande. Ricerche come queste funzionano (toccane una per provarla; Genie capisce l’inglese):"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Zonder AI-API-sleutel begrijpt Genie korte zoekopdrachten, geen vragen. Zoekopdrachten zoals deze werken (tik erop om te proberen; Genie begrijpt Engels):"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Utan AI-API-nyckel förstår Genie korta sökningar, inte frågor. Sökningar som dessa fungerar (tryck på en för att prova; Genie förstår engelska):"
+          }
+        }
+      }
+    },
+    "Without an AI key, Genie understands short searches, not questions. Tap ? for examples.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ohne KI-Schlüssel versteht Genie kurze Suchen, keine Fragen. Tippe auf ? für Beispiele."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sin clave de IA, Genie entiende búsquedas cortas, no preguntas. Toca ? para ver ejemplos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sans clé d’IA, Genie comprend des recherches courtes, pas des questions. Touchez ? pour des exemples."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Senza chiave IA, Genie capisce ricerche brevi, non domande. Tocca ? per gli esempi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Zonder AI-sleutel begrijpt Genie korte zoekopdrachten, geen vragen. Tik op ? voor voorbeelden."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Utan AI-nyckel förstår Genie korta sökningar, inte frågor. Tryck på ? för exempel."
           }
         }
       }

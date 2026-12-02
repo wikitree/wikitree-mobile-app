@@ -25,6 +25,7 @@
     <string name="people_title">Personen</string>
     <string name="logged_in_as">Ingelogd als</string>
     <string name="log_in_again">Inloggen bij WikiTree</string>
+    <string name="login_needed">Voor de Tree Apps moet je bij WikiTree ingelogd zijn.</string>
     <string name="login_title">Inloggen bij WikiTree</string>
     <string name="login_email">E-mail</string>
     <string name="login_password">Wachtwoord</string>
@@ -153,6 +154,17 @@
     <string name="genie_hint">Vraag Genie iets</string>
     <string name="genie_ask">Vraag</string>
     <string name="genie_ask_long">Vraag het Genie, de assistent van de WikiTree Browser Extension</string>
+    <string name="genie_hint_search">Zoek met Genie, zoals “my fan chart”</string>
+    <string name="genie_no_key_note">Zonder AI-sleutel begrijpt Genie korte zoekopdrachten, geen vragen. Tik op ? voor voorbeelden.</string>
+    <string name="genie_help">Wat kan ik in Genie typen?</string>
+    <string name="genie_help_title">Wat je in Genie kunt typen</string>
+    <string name="genie_help_no_key">Zonder AI-API-sleutel begrijpt Genie korte zoekopdrachten, geen vragen. Zoekopdrachten zoals deze werken (tik erop om te proberen; Genie begrijpt Engels):</string>
+    <string name="genie_help_add_key">Met een AI-API-sleutel in de instellingen van de Browser Extension begrijpt Genie ook vragen in je eigen woorden, zoals “Who were my great-grandparents?” of “Beacalls who emigrated to Australia”. Je betaalt het AI-bedrijf rechtstreeks, meestal heel weinig, en sommige zijn gratis te gebruiken.</string>
+    <string name="genie_help_with_key">Genie heeft je AI-sleutel, dus je kunt in je eigen woorden vragen. Bijvoorbeeld (tik erop om te proberen):</string>
+    <string name="genie_help_more">Meer voorbeelden</string>
+    <string name="genie_help_how">AI-sleutel toevoegen</string>
+    <string name="genie">Genie</string>
+    <string name="genie_opening">Genie wordt geopend…</string>
     <string name="voice_search">Zoeken met je stem. Houd ingedrukt om de taal te kiezen.</string>
     <string name="voice_prompt">Zeg een naam, zoals ‘Jan de Vries, geboren 1850 in Utrecht’</string>
     <string name="voice_language_title">Taal voor zoeken met stem</string>

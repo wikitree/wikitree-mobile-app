@@ -38,7 +38,8 @@ import android.widget.TextView
  * With [start] set it is the start screen shown when the app is opened afresh: it adds the member
  * who is logged in, birthdays and the list of Tree Apps, has no Done button, and stays up until
  * something is chosen, so nothing loads before then. Its sections fold away under their headings
- * and stay as they were left.
+ * and stay as they were left. The Tree Apps need a WikiTree login, so while the member is logged
+ * out the start screen shows nothing but a big "Log in to WikiTree" button.
  */
 class PeopleDialog(
     private val activity: Activity,
@@ -75,8 +76,6 @@ class PeopleDialog(
         data class App(val key: String, val title: String) : Row()
         /** A tappable line of text: refresh the watchlist, or switch the notification. */
         data class Action(val text: String, val run: () -> Unit) : Row()
-        /** A full-width green button, e.g. "Log in to WikiTree". */
-        data class Big(val text: String, val run: () -> Unit) : Row()
     }
 
     private val dialog = Dialog(activity, R.style.AppDialog)
@@ -84,6 +83,9 @@ class PeopleDialog(
     private val adapter = Adapter()
     private lateinit var starButton: Button
     private lateinit var list: ListView
+    /** Start screen: everything below the title bar, and the login screen shown in its place when logged out. */
+    private lateinit var content: View
+    private var gate: View? = null
 
     /** Name search: the people found, a line saying how it went, and a counter to drop late answers. */
     private var matches: List<Person> = emptyList()
@@ -237,7 +239,6 @@ class PeopleDialog(
                         start?.onApp(row.key)
                     }
                     is Row.Action -> row.run()
-                    is Row.Big -> row.run()
                     else -> {}
                 }
             }
@@ -249,7 +250,13 @@ class PeopleDialog(
             }
         }
         body.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        content = body
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (start != null) {
+            gate = loginGate().also {
+                root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            }
+        }
 
         val onChange = { refresh() }
         store.onChange = onChange
@@ -268,10 +275,57 @@ class PeopleDialog(
     }
 
     /**
+     * Start screen, logged out: the Tree Apps need a WikiTree login, so there is nothing to show
+     * but a big button to log in (the phone's password manager can fill the form). Once logged in,
+     * the usual start screen takes its place.
+     */
+    private fun loginGate(): View {
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(48))
+            setBackgroundColor(activity.getColor(R.color.wt_tan))
+        }
+        column.addView(TextView(activity).apply {
+            text = activity.getString(R.string.login_needed)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTextColor(activity.getColor(R.color.text_primary))
+            setPadding(0, 0, 0, dp(20))
+        })
+        column.addView(TextView(activity).apply {
+            text = activity.getString(R.string.log_in_again)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(activity.getColor(R.color.on_green))
+            minHeight = dp(64)
+            setPadding(dp(24), dp(14), dp(24), dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(activity.getColor(R.color.wt_button))
+                cornerRadius = dp(10).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { WikiTreeLogin(activity) { refresh() }.show() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            // Not wider than a phone, so it still reads as a button on a tablet.
+            width = minOf(activity.resources.displayMetrics.widthPixels - dp(48), dp(420))
+        })
+        return column
+    }
+
+    /**
      * Start screen: ask Genie (WBE's assistant) a question, or search WikiTree in Genie's own words.
-     * Genie opens in a page sheet over this screen, about the person the Tree Apps list is for.
+     * Genie opens full screen over this screen, about the person the Tree Apps list is for.
+     *
+     * Without an AI key Genie understands short searches, not questions, so the box says so and
+     * gives an example rather than inviting any question; ? explains, with examples to tap, and
+     * leads to Genie's own help on adding a key. With a key, it's "Ask Genie anything".
      */
     private fun genieRow(): View {
+        val hasKey = Genie.hasAiKey(activity)
+        val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -284,7 +338,7 @@ class PeopleDialog(
             setPadding(0, 0, dp(6), 0)
         })
         val input = EditText(activity).apply {
-            hint = activity.getString(R.string.genie_hint)
+            hint = activity.getString(if (hasKey) R.string.genie_hint else R.string.genie_hint_search)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_SEND
             setSingleLine()
@@ -297,10 +351,82 @@ class PeopleDialog(
         }
         input.setOnEditorActionListener { _, _, _ -> ask(); true }
         row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(TextView(activity).apply {
+            text = "?"
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(activity.getColor(R.color.wt_accent))
+            contentDescription = activity.getString(R.string.genie_help)
+            isClickable = true
+            isFocusable = true
+            val ripple = TypedValue()
+            activity.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+            setBackgroundResource(ripple.resourceId)
+            setOnClickListener { genieHelp(hasKey) }
+        }, LinearLayout.LayoutParams(dp(40), dp(48)))
         row.addView(actionButton(activity.getString(R.string.genie_ask)) { ask() }.apply {
             contentDescription = activity.getString(R.string.genie_ask_long)
         })
-        return row
+        column.addView(row)
+        if (!hasKey) {
+            column.addView(TextView(activity).apply {
+                text = activity.getString(R.string.genie_no_key_note)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(activity.getColor(R.color.text_secondary))
+                setPadding(dp(16), 0, dp(16), dp(4))
+            })
+        }
+        return column
+    }
+
+    /**
+     * Genie's ?: what to type, as examples to tap (Genie's own, from WBE's chat.js), and what an AI
+     * key adds, with Genie's own help on getting one and its full list of what it understands.
+     */
+    private fun genieHelp(hasKey: Boolean) {
+        val pad = dp(20)
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, dp(8), pad, 0)
+        }
+        fun text(id: Int) = TextView(activity).apply {
+            text = activity.getString(id)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(activity.getColor(R.color.text_primary))
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        content.addView(text(if (hasKey) R.string.genie_help_with_key else R.string.genie_help_no_key))
+        lateinit var dialog: AlertDialog
+        for (example in if (hasKey) Genie.AI_EXAMPLES else Genie.EXAMPLES) {
+            content.addView(TextView(activity).apply {
+                text = "“$example”"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextColor(activity.getColor(R.color.wt_accent))
+                setPadding(dp(12), dp(10), 0, dp(10))
+                isClickable = true
+                isFocusable = true
+                val ripple = TypedValue()
+                activity.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+                setBackgroundResource(ripple.resourceId)
+                setOnClickListener {
+                    dialog.dismiss()
+                    askGenie(example, genieKnown(), emptyMap())
+                }
+            })
+        }
+        if (!hasKey) content.addView(text(R.string.genie_help_add_key))
+        val person = currentId.ifBlank { store.me()?.id ?: "" }
+        dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.genie_help_title)
+            .setView(ScrollView(activity).apply { addView(content) })
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton(R.string.genie_help_more) { _, _ -> Genie.open(activity, "", person, help = "examples") }
+            .apply {
+                if (!hasKey) setNegativeButton(R.string.genie_help_how) { _, _ -> Genie.open(activity, "", person, help = "ai") }
+            }
+            .create()
+        dialog.show()
     }
 
     /**
@@ -414,19 +540,18 @@ class PeopleDialog(
         val savedIds = saved.map { it.id.lowercase() }.toSet()
         // A saved person is already listed under Saved, so they are not repeated under Recent.
         val recent = store.recent().filter { it.id.lowercase() !in savedIds }
+        val me = if (start != null) store.me() else null
+        // Logged out, the start screen is only the login button (see [loginGate]).
+        gate?.let { g ->
+            val out = me == null
+            g.visibility = if (out) View.VISIBLE else View.GONE
+            content.visibility = if (out) View.GONE else View.VISIBLE
+            if (out) activity.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(g.windowToken, 0)
+        }
         rows = buildList {
-            if (start != null) {
-                val me = store.me()
-                if (me != null) {
-                    add(heading(activity.getString(R.string.logged_in_as), "me"))
-                    if (isOpen("me")) add(Row.Item(me.copy(view = currentView), saved = me.id.lowercase() in savedIds, inSaved = false, match = true))
-                } else {
-                    // The site ends a login now and then; logging in again is one tap away, and
-                    // the phone's password manager can fill the form.
-                    add(Row.Big(activity.getString(R.string.log_in_again)) {
-                        WikiTreeLogin(activity) { refresh() }.show()
-                    })
-                }
+            if (me != null) {
+                add(heading(activity.getString(R.string.logged_in_as), "me"))
+                if (isOpen("me")) add(Row.Item(me.copy(view = currentView), saved = me.id.lowercase() in savedIds, inSaved = false, match = true))
             }
             if (suggestions.isNotEmpty()) {
                 add(Row.Header(activity.getString(R.string.watchlist_suggestions)))
@@ -676,14 +801,13 @@ class PeopleDialog(
         override fun getCount() = rows.size
         override fun getItem(position: Int) = rows[position]
         override fun getItemId(position: Int) = position.toLong()
-        override fun getViewTypeCount() = 6
+        override fun getViewTypeCount() = 5
         override fun getItemViewType(position: Int) = when (rows[position]) {
             is Row.Header -> 0
             is Row.Item -> 1
             is Row.Empty -> 2
             is Row.App -> 3
             is Row.Action -> 4
-            is Row.Big -> 5
         }
         override fun isEnabled(position: Int) = when (val row = rows[position]) {
             is Row.Header -> row.key != null
@@ -727,25 +851,6 @@ class PeopleDialog(
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                     setTextColor(activity.getColor(R.color.wt_accent))
                 }).apply { text = row.text }
-
-                is Row.Big -> (convertView as? android.widget.FrameLayout ?: android.widget.FrameLayout(activity).apply {
-                    setPadding(dp(12), dp(10), dp(12), dp(6))
-                    addView(TextView(activity).apply {
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                        setTypeface(typeface, Typeface.BOLD)
-                        setTextColor(activity.getColor(R.color.on_green))
-                        gravity = Gravity.CENTER
-                        minHeight = dp(52)
-                        setPadding(dp(16), dp(10), dp(16), dp(10))
-                        background = android.graphics.drawable.GradientDrawable().apply {
-                            setColor(activity.getColor(R.color.wt_button))
-                            cornerRadius = dp(8).toFloat()
-                        }
-                        // The row takes the tap, so the list's click works as for the other rows.
-                        isClickable = false
-                        isFocusable = false
-                    }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                }).apply { (getChildAt(0) as TextView).text = row.text }
 
                 is Row.Item -> itemView(convertView as? LinearLayout, row)
             }

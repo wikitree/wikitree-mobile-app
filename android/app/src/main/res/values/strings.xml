@@ -28,6 +28,7 @@
     <string name="start_title" translatable="false">WikiTree Tree Apps</string>
     <string name="logged_in_as">Logged in as</string>
     <string name="log_in_again">Log in to WikiTree</string>
+    <string name="login_needed">The Tree Apps need a WikiTree login.</string>
     <string name="login_title">Log in to WikiTree</string>
     <string name="login_email">Email</string>
     <string name="login_password">Password</string>
@@ -85,6 +86,18 @@
     <string name="genie_hint">Ask Genie anything</string>
     <string name="genie_ask">Ask</string>
     <string name="genie_ask_long">Ask Genie, the WikiTree Browser Extension\'s assistant</string>
+    <!-- The Genie box's hint without an AI key: Genie then understands short searches, not questions. -->
+    <string name="genie_hint_search">Search with Genie, like “my fan chart”</string>
+    <string name="genie_no_key_note">Without an AI key, Genie understands short searches, not questions. Tap ? for examples.</string>
+    <string name="genie_help">What can I type in Genie?</string>
+    <string name="genie_help_title">What to type in Genie</string>
+    <string name="genie_help_no_key">Without an AI key, Genie understands short searches, not questions. Searches like these work (tap one to try it):</string>
+    <string name="genie_help_add_key">With an AI API key added in the Browser Extension\'s settings, Genie also takes questions in your own words, such as “Who were my great-grandparents?” or “Beacalls who emigrated to Australia”. You pay the AI company directly, usually very little, and some have free use.</string>
+    <string name="genie_help_with_key">Genie has your AI key, so you can ask in your own words. For example (tap one to try it):</string>
+    <string name="genie_help_more">More examples</string>
+    <string name="genie_help_how">Add an AI key</string>
+    <string name="genie">Genie</string>
+    <string name="genie_opening">Opening Genie…</string>
     <string name="voice_search">Search by voice. Touch and hold to choose the language.</string>
     <string name="voice_prompt">Say a name, such as “John Smith, born 1850 in Yorkshire”</string>
     <string name="voice_language_title">Voice search language</string>

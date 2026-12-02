@@ -4,11 +4,53 @@
 // Genie). It answers with a short note of how it went, which the app logs; the note is also kept
 // in window.__wtGenieNote.
 //
+// Genie fills the whole page here, rather than floating over the profile as it does on a computer:
+// the page is only there because Genie lives on wikitree.com pages, and its profile is what Genie
+// is about. When Genie is closed (its ×), the page goes to GENIE_CLOSED_URL, which the app catches
+// and closes the sheet. Options: { help: "examples" } opens Genie's "What can I type?" list too,
+// { help: "ai" } its "Turn on AI in Genie" (how to get an AI key and add it).
+//
 // WBE loads Genie lazily, the first time its Genie button is tapped. If the page has that button,
 // it is tapped; if not, wbe-genie.js is loaded the way WBE does it (on iPhone the script's src
 // goes through WBE's `file` host call, see Wbe.swift) and Genie is opened directly.
 (function () {
   if (window.__wtAskGenie) return;
+
+  var GENIE_CLOSED_URL = "wikitree-app:genie-closed";
+
+  // Genie full screen: the same window, pinned to the page's edges, over everything but WBE's own
+  // later windows (a chart Genie draws opens over it, as on a computer).
+  function fullScreen() {
+    var root = document.documentElement;
+    if (root.classList.contains("wt-genie-full")) return;
+    root.classList.add("wt-genie-full");
+    var style = document.createElement("style");
+    style.id = "wt-genie-full-style";
+    style.textContent =
+      "html.wt-genie-full, html.wt-genie-full body { overflow: hidden !important; }\n" +
+      "html.wt-genie-full #wbe-chat-popup { position: fixed !important; inset: 0 !important;" +
+      " width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important;" +
+      " max-width: none !important; max-height: none !important; margin: 0 !important; border: 0 !important;" +
+      " border-radius: 0 !important; box-shadow: none !important; transform: none !important; resize: none !important; }\n" +
+      // (the header can't drag the window about any more)
+      "html.wt-genie-full #wbe-chat-popup .chat-popup-header { cursor: default !important; }\n";
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  // Closing Genie (its ×, or Esc on a keyboard) takes the page away too: tell the app.
+  function watchForClose() {
+    var popup = document.getElementById("wbe-chat-popup");
+    if (!popup || window.__wtGenieWatching) return;
+    window.__wtGenieWatching = true;
+    new MutationObserver(function (changes, observer) {
+      if (document.getElementById("wbe-chat-popup")) return;
+      observer.disconnect();
+      window.__wtGenieWatching = false;
+      window.__wtGenieClosed = true;
+      log("closed");
+      location.href = GENIE_CLOSED_URL;
+    }).observe(popup.parentNode || document.body, { childList: true });
+  }
 
   var log = function (note) {
     try { console.log("WikiTree app, Genie: " + note); } catch (e) {}
@@ -78,14 +120,40 @@
   // The app may call again when the page loads again (a redirect, or a reload that dropped the
   // first call); a page asks only once.
   var asking = null;
-  window.__wtAskGenie = function (question) {
+  window.__wtAskGenie = function (question, options) {
     if (asking) return asking;
+    options = options || {};
     var how;
+    fullScreen();
     return asking = openGenie().then(function (h) {
       how = h;
       return waitFor(popupInput, 20000, "Genie's window (opened by " + h + ")");
     }).then(function (input) {
+      watchForClose();
       question = String(question || "").trim();
+      if (options.help === "ai") {
+        // Genie's own "Turn on AI in Genie": its AI switch shows it when there's no key (with a
+        // key the switch would turn AI off, so then it's left alone). The switch is set up a
+        // moment after the window opens.
+        return waitFor(function () {
+          var toggle = document.getElementById("wbe-genie-ai-toggle");
+          return toggle && !toggle.hidden && /chat-ai-(nokey|on|off)/.test(toggle.className) && toggle;
+        }, 5000, "Genie's AI switch").then(function (toggle) {
+          if (!toggle.classList.contains("chat-ai-nokey")) return log("opened, AI key already set (" + how + ")");
+          toggle.click();
+          return log("opened with AI help (" + how + ")");
+        }, function () {
+          return log("opened, AI switch not found (" + how + ")");
+        });
+      }
+      if (options.help) {
+        // Genie's own "What can I type?" list.
+        var help = document.querySelector("#wbe-chat-popup .chat-help-button");
+        if (help) {
+          help.click();
+          return log("opened with help (" + how + ")");
+        }
+      }
       if (!question) {
         input.focus();
         return log("opened (" + how + ")");
@@ -100,6 +168,8 @@
       input.focus();
       return log("question typed, Send not ready (" + how + ")");
     }).catch(function (e) {
+      // (the page shows as it is, so the member isn't left with nothing)
+      document.documentElement.classList.remove("wt-genie-full");
       return log("failed: " + (e && e.message || e));
     });
   };

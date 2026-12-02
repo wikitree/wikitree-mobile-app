@@ -25,6 +25,7 @@
     <string name="people_title">Personas</string>
     <string name="logged_in_as">Sesión iniciada como</string>
     <string name="log_in_again">Iniciar sesión en WikiTree</string>
+    <string name="login_needed">Las Tree Apps requieren iniciar sesión en WikiTree.</string>
     <string name="login_title">Iniciar sesión en WikiTree</string>
     <string name="login_email">Correo electrónico</string>
     <string name="login_password">Contraseña</string>
@@ -153,6 +154,17 @@
     <string name="genie_hint">Pregunta a Genie</string>
     <string name="genie_ask">Preguntar</string>
     <string name="genie_ask_long">Preguntar a Genie, el asistente de la WikiTree Browser Extension</string>
+    <string name="genie_hint_search">Busca con Genie, p. ej. «my fan chart»</string>
+    <string name="genie_no_key_note">Sin clave de IA, Genie entiende búsquedas cortas, no preguntas. Toca ? para ver ejemplos.</string>
+    <string name="genie_help">¿Qué puedo escribir en Genie?</string>
+    <string name="genie_help_title">Qué escribir en Genie</string>
+    <string name="genie_help_no_key">Sin clave de API de IA, Genie entiende búsquedas cortas, no preguntas. Búsquedas como estas funcionan (toca una para probarla; Genie entiende inglés):</string>
+    <string name="genie_help_add_key">Con una clave de API de IA añadida en los ajustes de la Browser Extension, Genie también entiende preguntas con tus propias palabras, como «Who were my great-grandparents?» o «Beacalls who emigrated to Australia». Pagas directamente a la empresa de IA, normalmente muy poco, y algunas tienen uso gratuito.</string>
+    <string name="genie_help_with_key">Genie tiene tu clave de IA, así que puedes preguntar con tus propias palabras. Por ejemplo (toca una para probarla):</string>
+    <string name="genie_help_more">Más ejemplos</string>
+    <string name="genie_help_how">Añadir una clave de IA</string>
+    <string name="genie">Genie</string>
+    <string name="genie_opening">Abriendo Genie…</string>
     <string name="voice_search">Buscar por voz. Mantén pulsado para elegir el idioma.</string>
     <string name="voice_prompt">Di un nombre, por ejemplo «Juan García, nacido 1850 en Sevilla»</string>
     <string name="voice_language_title">Idioma de la búsqueda por voz</string>

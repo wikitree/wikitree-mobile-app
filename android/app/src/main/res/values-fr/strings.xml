@@ -25,6 +25,7 @@
     <string name="people_title">Personnes</string>
     <string name="logged_in_as">Connecté en tant que</string>
     <string name="log_in_again">Se connecter à WikiTree</string>
+    <string name="login_needed">Les Tree Apps nécessitent une connexion à WikiTree.</string>
     <string name="login_title">Se connecter à WikiTree</string>
     <string name="login_email">E-mail</string>
     <string name="login_password">Mot de passe</string>
@@ -153,6 +154,17 @@
     <string name="genie_hint">Demandez à Genie</string>
     <string name="genie_ask">Demander</string>
     <string name="genie_ask_long">Demander à Genie, l\'assistant de la WikiTree Browser Extension</string>
+    <string name="genie_hint_search">Rechercher avec Genie, p. ex. « my fan chart »</string>
+    <string name="genie_no_key_note">Sans clé d’IA, Genie comprend des recherches courtes, pas des questions. Touchez ? pour des exemples.</string>
+    <string name="genie_help">Que puis-je taper dans Genie ?</string>
+    <string name="genie_help_title">Que taper dans Genie</string>
+    <string name="genie_help_no_key">Sans clé d’API d’IA, Genie comprend des recherches courtes, pas des questions. Des recherches comme celles-ci fonctionnent (touchez-en une pour l’essayer ; Genie comprend l’anglais) :</string>
+    <string name="genie_help_add_key">Avec une clé d’API d’IA ajoutée dans les réglages de la Browser Extension, Genie comprend aussi des questions dans vos propres mots, comme « Who were my great-grandparents? » ou « Beacalls who emigrated to Australia ». Vous payez directement l’entreprise d’IA, en général très peu, et certaines offrent un usage gratuit.</string>
+    <string name="genie_help_with_key">Genie a votre clé d’IA : vous pouvez donc poser vos questions dans vos propres mots. Par exemple (touchez-en une pour l’essayer) :</string>
+    <string name="genie_help_more">Plus d’exemples</string>
+    <string name="genie_help_how">Ajouter une clé d’IA</string>
+    <string name="genie">Genie</string>
+    <string name="genie_opening">Ouverture de Genie…</string>
     <string name="voice_search">Rechercher à la voix. Maintenez appuyé pour choisir la langue.</string>
     <string name="voice_prompt">Dites un nom, par exemple « Jean Martin, né 1850 à Lyon »</string>
     <string name="voice_language_title">Langue de la recherche vocale</string>

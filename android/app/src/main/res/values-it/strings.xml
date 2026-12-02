@@ -25,6 +25,7 @@
     <string name="people_title">Persone</string>
     <string name="logged_in_as">Accesso effettuato come</string>
     <string name="log_in_again">Accedi a WikiTree</string>
+    <string name="login_needed">Le Tree Apps richiedono l\'accesso a WikiTree.</string>
     <string name="login_title">Accedi a WikiTree</string>
     <string name="login_email">Email</string>
     <string name="login_password">Password</string>
@@ -153,6 +154,17 @@
     <string name="genie_hint">Chiedi a Genie</string>
     <string name="genie_ask">Chiedi</string>
     <string name="genie_ask_long">Chiedi a Genie, l\'assistente della WikiTree Browser Extension</string>
+    <string name="genie_hint_search">Cerca con Genie, ad es. «my fan chart»</string>
+    <string name="genie_no_key_note">Senza chiave IA, Genie capisce ricerche brevi, non domande. Tocca ? per gli esempi.</string>
+    <string name="genie_help">Cosa posso scrivere in Genie?</string>
+    <string name="genie_help_title">Cosa scrivere in Genie</string>
+    <string name="genie_help_no_key">Senza chiave API di IA, Genie capisce ricerche brevi, non domande. Ricerche come queste funzionano (toccane una per provarla; Genie capisce l’inglese):</string>
+    <string name="genie_help_add_key">Con una chiave API di IA aggiunta nelle impostazioni della Browser Extension, Genie capisce anche domande con parole tue, come «Who were my great-grandparents?» o «Beacalls who emigrated to Australia». Paghi direttamente l’azienda di IA, di solito pochissimo, e alcune offrono un uso gratuito.</string>
+    <string name="genie_help_with_key">Genie ha la tua chiave IA, quindi puoi chiedere con parole tue. Per esempio (toccane una per provarla):</string>
+    <string name="genie_help_more">Altri esempi</string>
+    <string name="genie_help_how">Aggiungi una chiave IA</string>
+    <string name="genie">Genie</string>
+    <string name="genie_opening">Apertura di Genie…</string>
     <string name="voice_search">Cerca con la voce. Tieni premuto per scegliere la lingua.</string>
     <string name="voice_prompt">Di’ un nome, per esempio «Giovanni Rossi, nato 1850 in Toscana»</string>
     <string name="voice_language_title">Lingua della ricerca vocale</string>
