@@ -300,10 +300,12 @@ struct PageSheet: View {
     var listen = false
     /// Open Genie once the page has loaded, asking this ("" just opens it). See [Genie].
     var genie: String?
+    /// With `genie`: "examples" or "ai" opens one of Genie's own help panels too.
+    var genieHelp: String?
     var body: some View {
         Group {
             if url.host?.hasSuffix("wikitree.com") == true {
-                WikiTreeSheet(url: url, listen: listen, genie: genie)
+                WikiTreeSheet(url: url, listen: listen, genie: genie, genieHelp: genieHelp)
             } else {
                 SafariSheet(url: url).ignoresSafeArea()
             }
@@ -321,11 +323,14 @@ struct PageSheet: View {
 ///
 /// The WikiTree Browser Extension runs on the pages here (see [Wbe]), with a WBE menu for its
 /// settings, the tools its right-click menu offers on a computer, and a switch to turn it off.
-/// With `genie` set, WBE's Genie opens on the page as soon as it has loaded (see [Genie]).
+/// With `genie` set, WBE's Genie opens on the page as soon as it has loaded (see [Genie]). Genie then
+/// fills the sheet: the page underneath is covered until Genie is up, and closing Genie closes the
+/// sheet.
 private struct WikiTreeSheet: View {
     let url: URL
     var listen = false
     var genie: String?
+    var genieHelp: String?
     @Environment(\.dismiss) private var dismiss
     @StateObject private var page = WikiTreePage()
     @StateObject private var reader = BioReader()
@@ -334,13 +339,26 @@ private struct WikiTreeSheet: View {
     /// A profile shows the person's name in large type right under the bar, so the bar leaves it
     /// out there.
     private var title: String {
-        Biography.profileId(page.url ?? url) != nil ? "" : page.title
+        if page.onGeniePage { return "Genie" }
+        return Biography.profileId(page.url ?? url) != nil ? "" : page.title
     }
 
     var body: some View {
         NavigationStack {
             WebViewHolder(webView: page.webView)
                 .ignoresSafeArea(edges: .bottom)
+                // Genie full screen: the page it opens on stays covered until Genie is up over it.
+                .overlay {
+                    if page.genieCover {
+                        ZStack {
+                            Color(.systemBackground).ignoresSafeArea()
+                            VStack(spacing: 12) {
+                                ProgressView()
+                                Text("Opening Genie…").font(.callout).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
                 .overlay(alignment: .top) {
                     if page.loading { ProgressView().progressViewStyle(.linear).tint(wtGold) }
                 }
@@ -353,14 +371,14 @@ private struct WikiTreeSheet: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                     ToolbarItemGroup(placement: .primaryAction) {
-                        if let id = Biography.profileId(page.url ?? url) {
+                        if !page.onGeniePage, let id = Biography.profileId(page.url ?? url) {
                             Button { reader.start(id) } label: { Image(systemName: "speaker.wave.2") }
                                 .accessibilityLabel("Listen to the biography")
                         }
                         Button { page.webView.goBack() } label: { Image(systemName: "chevron.backward") }
                             .disabled(!page.canGoBack)
                             .accessibilityLabel("Back")
-                        if !Wbe.isWbePage(page.url ?? url) {
+                        if !Wbe.isWbePage(page.url ?? url) && !page.onGeniePage {
                             Button { UIApplication.shared.open(page.webView.url ?? url) } label: { Image(systemName: "safari") }
                                 .accessibilityLabel("Open in Safari")
                         }
@@ -382,11 +400,15 @@ private struct WikiTreeSheet: View {
         .onAppear {
             if page.webView.url == nil {
                 page.askGenie = genie
+                page.genieHelp = genieHelp
+                page.genieCover = genie != nil
                 page.webView.load(URLRequest(url: url))
                 if listen, let id = Biography.profileId(url) { reader.start(id) }
             }
         }
         .onDisappear { reader.stop() }
+        // Genie was closed: the sheet goes with it.
+        .onChange(of: page.genieClosed) { closed in if closed { dismiss() } }
         // Leaving the app stops the reading for good, rather than pausing it until the app returns.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in reader.stop() }
     }
@@ -430,6 +452,15 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
         didSet { genieUntil = askGenie == nil ? nil : Date().addingTimeInterval(60) }
     }
     private var genieUntil: Date?
+    var genieHelp: String?
+    /// Covers the page while Genie opens over it.
+    @Published var genieCover = false
+    /// The page Genie opened on, and whether Genie is up on the page showing now.
+    private var geniePage: URL?
+    private var genieShowing = false
+    @Published var onGeniePage = false
+    /// Genie was closed (its ×), so the sheet closes.
+    @Published var genieClosed = false
     private var watching: [NSKeyValueObservation] = []
 
     override init() {
@@ -468,7 +499,11 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
                 DispatchQueue.main.async { self?.loading = view.isLoading }
             },
             webView.observe(\.url) { [weak self] view, _ in
-                DispatchQueue.main.async { self?.url = view.url }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.url = view.url
+                    self.onGeniePage = self.geniePage != nil && view.url == self.geniePage
+                }
             },
         ]
     }
@@ -485,11 +520,55 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
 
     /// WBE starts its features after the page loads, some only after reading its settings, so look
     /// again a little later too.
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        genieShowing = false
+    }
+
+    /// Genie is up on this page: uncover it, and the bar treats it as Genie's.
+    private func genieUp() {
+        geniePage = webView.url
+        genieShowing = true
+        genieCover = false
+        onGeniePage = true
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard wbeOn else { return }
-        if let question = askGenie, let until = genieUntil, Date() < until, webView.url?.host == "www.wikitree.com" {
-            Genie.ask(webView, question: question) { [weak self] done in
-                if done { self?.askGenie = nil }
+        guard wbeOn else {
+            // (no WBE, no Genie: show the page itself)
+            askGenie = nil
+            genieCover = false
+            return
+        }
+        if let question = askGenie {
+            if let until = genieUntil, Date() < until {
+                if webView.url?.host == "www.wikitree.com" {
+                    Genie.ask(webView, question: question, help: genieHelp) { [weak self] done in
+                        DispatchQueue.main.async {
+                            guard let self else { return }
+                            if done {
+                                self.askGenie = nil
+                                self.genieUp()
+                            } else if !self.webView.isLoading {
+                                // (if a new page is on its way, Genie is asked again there,
+                                // within the first minute; otherwise show the page itself)
+                                self.askGenie = nil
+                                self.genieCover = false
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Genie didn't come up in time: show the page itself.
+                askGenie = nil
+                genieCover = false
+            }
+        } else if let home = geniePage, webView.url == home, !genieShowing {
+            // Back to Genie's page from a page a link in Genie opened: Genie again, not the profile.
+            genieCover = true
+            Genie.ask(webView, question: "") { [weak self] done in
+                DispatchQueue.main.async {
+                    if done { self?.genieUp() } else { self?.genieCover = false }
+                }
             }
         }
         let ids = Array(Set(Wbe.tools.map(\.feature)))
@@ -506,6 +585,10 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.allow) }
+        if url.absoluteString == Genie.closedURL {
+            genieClosed = true
+            return decisionHandler(.cancel)
+        }
         let web = url.scheme == "http" || url.scheme == "https"
         // Tapped links to other sites, and mailto: and the like, go to the system.
         if !web && url.scheme != "about" && url.scheme != "blob" && url.scheme != "data" && url.scheme != Wbe.scheme

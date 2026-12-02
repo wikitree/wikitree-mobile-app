@@ -67,6 +67,9 @@ final class Wbe: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler {
     /// screen changed anything while it was open, and reload if so.
     private(set) var settingsChanges = 0
 
+    /// One of WBE's settings (its sync storage area), as WBE saved it, or nil.
+    func syncSetting(_ key: String) -> Any? { sync.get(key)[key] }
+
     // MARK: Setting up a web view
 
     /// Call on a configuration before its web view is made. The file server is always added, so
@@ -550,8 +553,48 @@ final class Wbe: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler {
 /// "Ask Genie" on the start screen. Genie is WBE's assistant: it searches WikiTree, answers
 /// questions and, with an AI key in WBE's settings, more. It lives on wikitree.com pages, so asking
 /// opens a page sheet (see [PageSheet]) and shared/genie.js opens Genie there with the question
-/// already sent.
+/// already sent. Genie fills the sheet (genie.js pins its window to the page's edges), so the
+/// profile underneath isn't seen; closing Genie closes the sheet too.
 enum Genie {
+    /// The page genie.js goes to when Genie is closed; the sheet closes then.
+    static let closedURL = "wikitree-app:genie-closed"
+
+    /// Things to type that work without an AI key: Genie's own hint examples (PLACEHOLDER_EXAMPLES
+    /// in WBE's chat.js, each tested there to work without AI). In English, as Genie reads English.
+    static let examples = ["my fan chart", "Darwin-15's descendants", "Robinsons born in Devon 1850-1899",
+                           "my connection to Darwin-15", "the Beacalls of Shropshire"]
+
+    /// Questions an AI key lets Genie take: from AI_PLACEHOLDER_EXAMPLES in chat.js and Genie's AI help.
+    static let aiExamples = ["How am I related to Charles Darwin?", "Who were my great-grandparents?",
+                             "Beacalls who emigrated to Australia", "What was life like in Cornwall in the 1840s?"]
+
+    /// WBE's AI providers' key settings, as in its shared_ai_options.js.
+    private static let aiKeys = ["openai": "openAIKey", "gemini": "geminiKey", "claude": "claudeKey",
+                                 "perplexity": "perplexityKey", "xai": "xaiKey", "ollama": "ollamaKey"]
+
+    /// Whether Genie has an AI key, so it can take questions in the member's own words; without one
+    /// it understands short searches. Read the way WBE reads it (aiConfigFor in WBE): the key of the
+    /// chosen provider, or the only key there is. On a phone Ollama is always Ollama Cloud, which
+    /// needs a key too. Mirrors Genie.hasAiKey on Android.
+    static func hasAiKey() -> Bool {
+        let shared = Wbe.shared.syncSetting("sharedAI_options") as? [String: Any]
+        // (settings saved before WBE shared them between its features, and not moved yet)
+        let legacy = ["chat_options", "autoBio_options"].compactMap { Wbe.shared.syncSetting($0) as? [String: Any] }
+        func value(_ id: String) -> String {
+            if let v = shared?[id], !(v is NSNull) { return "\(v)".trimmingCharacters(in: .whitespacesAndNewlines) }
+            for options in legacy {
+                if let v = options[id] as? String {
+                    let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !t.isEmpty { return t }
+                }
+            }
+            return ""
+        }
+        let chosen = value("aiProvider").isEmpty ? "openai" : value("aiProvider")
+        if !value(aiKeys[chosen] ?? "openAIKey").isEmpty { return true }
+        return aiKeys.values.filter { !value($0).isEmpty }.count == 1
+    }
+
     /// The profile of the person Genie is to be about, or WikiTree's home page with nobody.
     static func page(for personId: String) -> URL {
         let id = personId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -564,15 +607,17 @@ enum Genie {
         return text
     }()
 
-    /// Called by the page sheet when a page has loaded; "" just opens Genie. `done` gets true once
-    /// Genie has opened on the page, false if the page went away first or Genie failed to open.
+    /// Called by the page sheet when a page has loaded; "" just opens Genie. `help` "examples" opens
+    /// Genie's own "What can I type?" list too, "ai" its help on getting an AI key. `done` gets true
+    /// once Genie has opened on the page, false if the page went away first or Genie failed to open.
     /// How it went is logged (it shows in the Simulator's log as "Genie: ...").
-    static func ask(_ webView: WKWebView, question: String, done: @escaping (Bool) -> Void = { _ in }) {
+    static func ask(_ webView: WKWebView, question: String, help: String? = nil, done: @escaping (Bool) -> Void = { _ in }) {
         guard !js.isEmpty else { NSLog("Genie: genie.js is missing from the app"); return done(true) }
         webView.evaluateJavaScript(js + "\n;void 0;") { _, error in
             if let error { NSLog("Genie: genie.js failed: \(error)"); return done(false) }
-            webView.callAsyncJavaScript("return await window.__wtAskGenie(question);",
-                                        arguments: ["question": question], in: nil, in: .page) { result in
+            let options: [String: Any] = ["help": help ?? false]
+            webView.callAsyncJavaScript("return await window.__wtAskGenie(question, options);",
+                                        arguments: ["question": question, "options": options], in: nil, in: .page) { result in
                 switch result {
                 case .success(let note):
                     NSLog("Genie: \(note)")

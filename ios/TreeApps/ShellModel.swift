@@ -22,7 +22,11 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         var listen = false
         /// Open Genie on the page once it has loaded, asking this ("" just opens it). See [Genie].
         var genie: String?
-        var id: String { url.absoluteString + (listen ? "#listen" : "") + (genie.map { "#genie=" + $0 } ?? "") }
+        /// With `genie`: "examples" opens Genie's "What can I type?" list too, "ai" its AI key help.
+        var genieHelp: String?
+        var id: String {
+            url.absoluteString + (listen ? "#listen" : "") + (genie.map { "#genie=" + $0 } ?? "") + (genieHelp.map { "#help=" + $0 } ?? "")
+        }
     }
 
     @Published var personId: String

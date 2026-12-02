@@ -25,6 +25,7 @@
     <string name="people_title">Personen</string>
     <string name="logged_in_as">Angemeldet als</string>
     <string name="log_in_again">Bei WikiTree anmelden</string>
+    <string name="login_needed">Für die Tree Apps musst du bei WikiTree angemeldet sein.</string>
     <string name="login_title">Bei WikiTree anmelden</string>
     <string name="login_email">E-Mail</string>
     <string name="login_password">Passwort</string>
@@ -153,6 +154,17 @@
     <string name="genie_hint">Frag Genie etwas</string>
     <string name="genie_ask">Fragen</string>
     <string name="genie_ask_long">Genie fragen, den Assistenten der WikiTree Browser Extension</string>
+    <string name="genie_hint_search">Mit Genie suchen, z. B. „my fan chart“</string>
+    <string name="genie_no_key_note">Ohne KI-Schlüssel versteht Genie kurze Suchen, keine Fragen. Tippe auf ? für Beispiele.</string>
+    <string name="genie_help">Was kann ich in Genie eingeben?</string>
+    <string name="genie_help_title">Was du in Genie eingeben kannst</string>
+    <string name="genie_help_no_key">Ohne KI-API-Schlüssel versteht Genie kurze Suchen, keine Fragen. Suchen wie diese funktionieren (zum Ausprobieren antippen; Genie versteht Englisch):</string>
+    <string name="genie_help_add_key">Mit einem KI-API-Schlüssel in den Einstellungen der Browser Extension versteht Genie auch Fragen in deinen eigenen Worten, z. B. „Who were my great-grandparents?“ oder „Beacalls who emigrated to Australia“. Du bezahlst das KI-Unternehmen direkt, meist sehr wenig, und manche sind kostenlos nutzbar.</string>
+    <string name="genie_help_with_key">Genie hat deinen KI-Schlüssel, du kannst also in deinen eigenen Worten fragen. Zum Beispiel (zum Ausprobieren antippen):</string>
+    <string name="genie_help_more">Weitere Beispiele</string>
+    <string name="genie_help_how">KI-Schlüssel hinzufügen</string>
+    <string name="genie">Genie</string>
+    <string name="genie_opening">Genie wird geöffnet…</string>
     <string name="voice_search">Per Sprache suchen. Gedrückt halten, um die Sprache zu wählen.</string>
     <string name="voice_prompt">Sag einen Namen, etwa „Hans Müller, geboren 1850 in Bayern“</string>
     <string name="voice_language_title">Sprache der Sprachsuche</string>

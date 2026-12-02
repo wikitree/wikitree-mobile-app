@@ -73,6 +73,9 @@ object Wbe {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** One of WBE's settings (its sync storage area), as WBE saved it, or null. */
+    fun syncSetting(context: Context, key: String): Any? = Store(context, "sync").get(key).opt(key)
+
     /**
      * Serves https://www.wikitree.com/__wbe/... from assets/wbe/. Call from
      * [android.webkit.WebViewClient.shouldInterceptRequest]; null means "not ours".

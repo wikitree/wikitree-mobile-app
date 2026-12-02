@@ -25,6 +25,7 @@
     <string name="people_title">Personer</string>
     <string name="logged_in_as">Inloggad som</string>
     <string name="log_in_again">Logga in på WikiTree</string>
+    <string name="login_needed">Tree Apps kräver att du är inloggad på WikiTree.</string>
     <string name="login_title">Logga in på WikiTree</string>
     <string name="login_email">E-post</string>
     <string name="login_password">Lösenord</string>
@@ -153,6 +154,17 @@
     <string name="genie_hint">Fråga Genie vad som helst</string>
     <string name="genie_ask">Fråga</string>
     <string name="genie_ask_long">Fråga Genie, assistenten i WikiTree Browser Extension</string>
+    <string name="genie_hint_search">Sök med Genie, t.ex. ”my fan chart”</string>
+    <string name="genie_no_key_note">Utan AI-nyckel förstår Genie korta sökningar, inte frågor. Tryck på ? för exempel.</string>
+    <string name="genie_help">Vad kan jag skriva i Genie?</string>
+    <string name="genie_help_title">Vad du kan skriva i Genie</string>
+    <string name="genie_help_no_key">Utan AI-API-nyckel förstår Genie korta sökningar, inte frågor. Sökningar som dessa fungerar (tryck på en för att prova; Genie förstår engelska):</string>
+    <string name="genie_help_add_key">Med en AI-API-nyckel i Browser Extensions inställningar förstår Genie också frågor med dina egna ord, som ”Who were my great-grandparents?” eller ”Beacalls who emigrated to Australia”. Du betalar AI-företaget direkt, oftast väldigt lite, och vissa går att använda gratis.</string>
+    <string name="genie_help_with_key">Genie har din AI-nyckel, så du kan fråga med dina egna ord. Till exempel (tryck på en för att prova):</string>
+    <string name="genie_help_more">Fler exempel</string>
+    <string name="genie_help_how">Lägg till en AI-nyckel</string>
+    <string name="genie">Genie</string>
+    <string name="genie_opening">Öppnar Genie…</string>
     <string name="voice_search">Sök med rösten. Håll ned för att välja språk.</string>
     <string name="voice_prompt">Säg ett namn, till exempel ”Johan Andersson, född 1850 i Uppsala”</string>
     <string name="voice_language_title">Språk för röstsökning</string>

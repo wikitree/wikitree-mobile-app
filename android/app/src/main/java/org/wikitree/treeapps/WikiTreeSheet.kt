@@ -36,14 +36,16 @@ import org.json.JSONObject
  *
  * The WikiTree Browser Extension runs on the pages here (see [Wbe]), with a WBE button for its
  * settings, the tools its right-click menu offers on a computer, and a switch to turn it off.
- * [show] with genie set opens WBE's Genie on the page as soon as it has loaded (see [Genie]).
+ * [show] with genie set opens WBE's Genie on the page as soon as it has loaded (see [Genie]). Genie
+ * then fills the sheet: the page underneath is covered until Genie is up, and closing Genie
+ * closes the sheet.
  */
 class WikiTreeSheet(private val activity: Activity) {
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun show(uri: Uri, listen: Boolean = false, genie: String? = null, onClose: () -> Unit = {}) {
+    fun show(uri: Uri, listen: Boolean = false, genie: String? = null, genieHelp: String? = null, onClose: () -> Unit = {}) {
         val dialog = Dialog(activity, R.style.AppDialog)
         val green = activity.getColor(R.color.wt_green)
         val root = LinearLayout(activity).apply {
@@ -72,6 +74,25 @@ class WikiTreeSheet(private val activity: Activity) {
         }
         bar.addView(title, LinearLayout.LayoutParams(0, dp(52), 1f))
         val web = WebView(activity)
+        // Genie full screen: the page it opens on stays covered until Genie is up over it.
+        val genieCover = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(activity.getColor(R.color.sheet_bg))
+            isClickable = true
+            visibility = if (genie != null) View.VISIBLE else View.GONE
+            addView(ProgressBar(activity))
+            addView(TextView(activity).apply {
+                text = activity.getString(R.string.genie_opening)
+                setTextColor(activity.getColor(R.color.text_secondary))
+                gravity = Gravity.CENTER
+                setPadding(0, dp(12), 0, 0)
+            })
+        }
+        // The page Genie opened on (Genie's page), so the bar can leave out what belongs to the page,
+        // and whether Genie is up on the page showing now.
+        var geniePage: String? = null
+        var genieShowing = false
         val player = BioPlayer(activity)
         val listenButton = barButton(activity.getString(R.string.bio_listen)) {
             Biography.profileId(web.url ?: uri.toString())?.let { player.start(it) }
@@ -104,8 +125,9 @@ class WikiTreeSheet(private val activity: Activity) {
         bar.addView(wbeButton)
         fun showButtonsFor(url: String) {
             val ownPage = Wbe.isWbePage(url)
-            // WBE's own settings page lives inside the app, so there's no browser copy of it.
-            browserButton.visibility = if (ownPage) View.GONE else View.VISIBLE
+            // WBE's own settings page lives inside the app, so there's no browser copy of it; nor
+            // is there of Genie, which covers its page.
+            browserButton.visibility = if (ownPage || url == geniePage) View.GONE else View.VISIBLE
             wbeButton.visibility = if (ownPage || !Wbe.isAvailable(activity)) View.GONE else View.VISIBLE
         }
         showButtonsFor(uri.toString())
@@ -125,8 +147,21 @@ class WikiTreeSheet(private val activity: Activity) {
         // genie.js asks only once on any one page.
         var askGenie = genie
         val genieUntil = System.currentTimeMillis() + 60_000
+        fun genieUp(page: String?) {
+            geniePage = page
+            genieShowing = true
+            genieCover.visibility = View.GONE
+            title.text = activity.getString(R.string.genie)
+            listenButton.visibility = View.GONE
+            page?.let { showButtonsFor(it) }
+        }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                // Genie was closed: the sheet goes with it.
+                if (request.url.toString() == Genie.CLOSED_URL) {
+                    dialog.dismiss()
+                    return true
+                }
                 val host = request.url.host
                 val onWikiTree = host != null && (host == "wikitree.com" || host.endsWith(".wikitree.com"))
                 // Other sites, and mailto: and the like, go to the system.
@@ -142,27 +177,47 @@ class WikiTreeSheet(private val activity: Activity) {
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 progress.visibility = View.VISIBLE
+                genieShowing = false
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-                listenButton.visibility = if (Biography.profileId(url) != null) View.VISIBLE else View.GONE
+                listenButton.visibility = if (Biography.profileId(url) != null && url != geniePage) View.VISIBLE else View.GONE
                 showButtonsFor(url)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 progress.visibility = View.GONE
                 val question = askGenie
-                if (question != null && System.currentTimeMillis() > genieUntil) askGenie = null
-                else if (question != null && wbe != null && url.startsWith(Wbe.ORIGIN)) {
-                    Genie.ask(activity, view, question) { askGenie = null }
+                if (question != null && (System.currentTimeMillis() > genieUntil || wbe == null)) {
+                    // Genie didn't come up in time (or WBE was turned off): show the page itself.
+                    askGenie = null
+                    genieCover.visibility = View.GONE
+                } else if (question != null && url.startsWith(Wbe.ORIGIN)) {
+                    Genie.ask(activity, view, question, genieHelp, opened = {
+                        askGenie = null
+                        genieUp(view.url)
+                    }, failed = {
+                        askGenie = null
+                        genieCover.visibility = View.GONE
+                    })
+                } else if (url == geniePage && !genieShowing && wbe != null) {
+                    // Back to Genie's page from a page a link in Genie opened: Genie again, not the profile.
+                    genieCover.visibility = View.VISIBLE
+                    Genie.ask(activity, view, "", null, opened = { genieUp(view.url) }, failed = {
+                        genieCover.visibility = View.GONE
+                    })
                 }
                 // A profile shows the person's name in large type right under the bar, so the bar
-                // leaves it out there and keeps the room for its buttons.
-                title.text = if (Biography.profileId(url) != null) "" else
+                // leaves it out there and keeps the room for its buttons. Genie's page is Genie's.
+                title.text = if (url == geniePage) activity.getString(R.string.genie)
+                else if (Biography.profileId(url) != null) "" else
                     view.title?.takeIf { it.isNotBlank() && !it.startsWith("http") } ?: ""
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val page = android.widget.FrameLayout(activity)
+        page.addView(web, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        page.addView(genieCover, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(page, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(player.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         dialog.setOnKeyListener { _, code, event ->
