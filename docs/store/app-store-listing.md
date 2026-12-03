@@ -30,7 +30,7 @@ MORE THAN 30 TREE APPS
 • CC7 Views, Ancestor Webs, Ancestor Lines Explorer and Lineage Matrix
 • Statistics, Surnames, Name Cloud and Family Calendar
 • Research helpers, a Genealogy Report and the FanDoku puzzle
-Wide charts turn to landscape on their own. Each app's controls stay out of the way until you ask for them. On a tablet they sit in a column beside the chart.
+On a phone, wide charts turn to landscape on their own. Each app's controls stay out of the way until you ask for them. On a tablet held sideways, most charts' controls sit in a column beside the chart.
 
 FIND PEOPLE QUICKLY
 • Search by name or WikiTree ID, with notable people shown first
@@ -106,7 +106,7 @@ Native features beyond the web pages:
 - Anniversaries: births and deaths on this day among the member's WikiTree watchlist, a home-screen widget and an optional local notification.
 - Share a whole chart as an image, print it or save it as a PDF, or open it in Safari.
 - Profiles and other wikitree.com pages open in a sheet with the WikiTree Browser Extension (the WikiTree community's open-source extension, bundled inside the app, not downloaded at run time). Its assistant, Genie, can be asked a question from the start screen. Its AI features use only an API key the member enters themselves; before anything is sent to an AI provider the app asks for permission, naming the provider and what is sent (guideline 5.1.2(i)).
-- iPad layout with the chart's settings in a column beside it, dark mode, automatic landscape for wide charts, and seven languages.
+- iPad layout with the chart's settings in a column beside it, dark mode, automatic landscape for wide charts on phones, and seven languages.
 
 To try it: tap Log in to WikiTree on the start screen and use the demo account below. Then type Windsor-1 in the search box (or tap the microphone and say "Elizabeth Windsor") and open Fan Chart, Descendants or Family Timeline from the Tree App menu at the top left. Long-press a person on the start screen for the native person menu. Tap a profile link to see the page sheet and its WBE menu.
 ```

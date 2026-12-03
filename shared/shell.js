@@ -1445,6 +1445,35 @@
         " " + C7S + " > #tableButtons > #wideTableButton, " + C7S + " > #tableButtons > #clearTableFiltersButton { grid-column: 1 / -1; }" +
         " " + C7S + " > #tableButtons > .viewButton.active { box-shadow: inset 0 0 0 2px #25422d; }";
 
+    // Ancestor Lines Explorer and the Compact Couple trees on tablets: in a wide landscape window
+    // their controls (#controlBlock: generations, Get/Save/Load, help, and the Options box) sat
+    // in a band across the top of the chart. They sit in a 320px column on the right instead,
+    // like the docked settings, Ahnentafel's and CC7's, so the tree keeps the full height.
+    // Shown and hidden with the shell's controls button as before. The help box opens beside
+    // the column, and the Options table (940px wide) is laid out one option under another.
+    var CB = "html.wt-controls:is([data-wt-view=ale], [data-wt-view=cctree], [data-wt-view=ccdtree]) body";
+    var CBS = CB + " #controlBlock";
+    CSS +=
+        " @media " + DOCK_WIDE + " {" +
+        " " + CB + " main#main { margin-right: " + DOCK_W + "px !important; }" +
+        " " + CBS + " { position: fixed !important; top: 0; bottom: 0; right: 0; width: " + DOCK_W + "px; z-index: 1000; margin: 0 !important;" +
+        " box-sizing: border-box; padding: 14px 14px 28px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;" +
+        " background: #fff; border-left: 1px solid #c9cdbf; text-align: left; }" +
+        " " + CBS + " > .mb-1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px !important; }" +
+        " " + CBS + " > .mb-1 > * { margin: 0 !important; }" +
+        " " + CBS + " fieldset { min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0 !important; }" +
+        " " + CBS + " legend { font-size: 15px; white-space: normal; }" +
+        " " + CBS + " #optionsTbl, " + CBS + " #optionsTbl > tbody { display: block; width: auto !important; max-height: none !important; padding-bottom: 0 !important; }" +
+        " " + CBS + " #optionsTbl tr { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 6px; }" +
+        " " + CBS + " #optionsTbl td { display: block; width: auto !important; max-width: 100%; padding: 0 !important; text-align: left !important; }" +
+        " " + CBS + " #optionsTbl table { width: auto !important; }" +
+        " " + CBS + " #optionsTbl input[type=text] { width: 100% !important; max-width: 100%; box-sizing: border-box; }" +
+        " " + CBS + " #optionsTbl .btn { margin: 2px 4px 2px 0 !important; }" +
+        " " + CBS + " .report { display: block; margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }" +
+        " " + CBS + " #help-text { position: fixed !important; top: 12px !important; bottom: auto !important; margin: 0 !important;" +
+        " right: " + (DOCK_W + 12) + "px; width: min(480px, calc(100vw - " + (DOCK_W + 24) + "px)) !important; max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; }" +
+        " }";
+
     // Ahnentafel puts its options just above the list, inside the app's container, and when
     // more generations load it rebuilds that container with .html(), which threw the options
     // away until the app was opened again (a Tree App bug, listed in docs/tree-app-issues.md).
