@@ -24,7 +24,7 @@ MORE THAN 30 TREE APPS
 • CC7 Views, Ancestor Webs, Ancestor Lines Explorer and Lineage Matrix
 • Statistics, Surnames, Name Cloud and Family Calendar
 • Research helpers, a Genealogy Report and the FanDoku puzzle
-Wide charts turn to landscape on their own. Each app's controls stay out of the way until you ask for them. On a tablet they sit in a column beside the chart.
+On a phone, wide charts turn to landscape on their own. Each app's controls stay out of the way until you ask for them. On a tablet held sideways, most charts' controls sit in a column beside the chart.
 
 FIND PEOPLE QUICKLY
 • Search by name or WikiTree ID, with notable people shown first
