@@ -214,6 +214,16 @@ class WikiTreeSheet(private val activity: Activity) {
                     view.title?.takeIf { it.isNotBlank() && !it.startsWith("http") } ?: ""
             }
         }
+        // The file box on a page (uploading a photo to a profile, for one) opens the phone's
+        // picker; without this it does nothing. It also lets the site's own "Are you sure?"
+        // questions show.
+        web.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView,
+                callback: android.webkit.ValueCallback<Array<Uri>>,
+                params: FileChooserParams,
+            ): Boolean = (activity as? MainActivity)?.chooseFiles(callback, params) ?: false
+        }
         val page = android.widget.FrameLayout(activity)
         page.addView(web, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         page.addView(genieCover, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

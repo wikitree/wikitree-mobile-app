@@ -481,17 +481,7 @@ class MainActivity : Activity() {
                 webView: WebView,
                 callback: ValueCallback<Array<Uri>>,
                 params: FileChooserParams,
-            ): Boolean {
-                fileCallback?.onReceiveValue(null)
-                fileCallback = callback
-                return try {
-                    startActivityForResult(params.createIntent(), REQ_FILE)
-                    true
-                } catch (e: ActivityNotFoundException) {
-                    fileCallback = null
-                    false
-                }
-            }
+            ): Boolean = chooseFiles(callback, params)
         }
     }
 
@@ -508,6 +498,22 @@ class MainActivity : Activity() {
             ?: web.url?.takeIf { it.startsWith("http") }
             ?: startUrl()
         web.loadUrl(url)
+    }
+
+    /**
+     * The phone's file picker for a page's file box: a saved file for some Tree Apps, or a photo to
+     * upload to a profile in the page sheet (see [WikiTreeSheet]).
+     */
+    fun chooseFiles(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
+        fileCallback?.onReceiveValue(null)
+        fileCallback = callback
+        return try {
+            startActivityForResult(params.createIntent(), REQ_FILE)
+            true
+        } catch (e: ActivityNotFoundException) {
+            fileCallback = null
+            false
+        }
     }
 
     @Deprecated("Deprecated in Java")
