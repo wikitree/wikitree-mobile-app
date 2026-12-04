@@ -106,6 +106,8 @@ class PeopleDialog(
     private fun dp(v: Int) = (v * density).toInt()
 
     fun show() {
+        // Android ends the app if a window is opened over an activity that has gone.
+        if (activity.isFinishing || activity.isDestroyed) return
         val green = activity.getColor(R.color.wt_green)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL

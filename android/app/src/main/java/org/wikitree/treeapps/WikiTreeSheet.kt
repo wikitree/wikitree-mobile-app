@@ -46,6 +46,9 @@ class WikiTreeSheet(private val activity: Activity) {
 
     @SuppressLint("SetJavaScriptEnabled")
     fun show(uri: Uri, listen: Boolean = false, genie: String? = null, genieHelp: String? = null, onClose: () -> Unit = {}) {
+        // The app may have closed meanwhile (a slow login or search ending after it was left);
+        // Android ends the app if a window is opened over an activity that is gone.
+        if (activity.isFinishing || activity.isDestroyed) return
         val dialog = Dialog(activity, R.style.AppDialog)
         val green = activity.getColor(R.color.wt_green)
         val root = LinearLayout(activity).apply {
@@ -174,6 +177,13 @@ class WikiTreeSheet(private val activity: Activity) {
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 Wbe.intercept(activity, request)
+
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                // Android stopped the page engine (short of memory, or it failed). This web view
+                // can't be used again, so the sheet closes; unhandled, Android would end the app.
+                dialog.dismiss()
+                return true
+            }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 progress.visibility = View.VISIBLE

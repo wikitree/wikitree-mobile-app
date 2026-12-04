@@ -39,6 +39,8 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
     private var busy = false
 
     fun show() {
+        // Android ends the app if a window is opened over an activity that has gone.
+        if (activity.isFinishing || activity.isDestroyed) return
         val email = EditText(activity).apply {
             hint = activity.getString(R.string.login_email)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
@@ -137,6 +139,9 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
             finished = true
             busy = false
             CookieManager.getInstance().flush()
+            // Off the screen first: a web view destroyed while still on screen can crash the app
+            // the next time the screen is drawn.
+            web?.let { (it.parent as? ViewGroup)?.removeView(it) }
             web?.destroy()
             web = null
             done(ok, message)
@@ -212,6 +217,19 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
                     }
                     check()
                 }
+            }
+
+            override fun onRenderProcessGone(page: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                // Android stopped the page engine; unhandled, it would end the app. The login
+                // counts as done if the site had taken it already.
+                if (page === web) {
+                    if (step >= 2 || cookie("WikiTreeAPI_userName")) finish(true, null)
+                    else finish(false, activity.getString(R.string.login_failed))
+                } else {
+                    (page.parent as? ViewGroup)?.removeView(page)
+                    page.destroy()
+                }
+                return true
             }
 
             override fun onReceivedError(page: WebView, request: WebResourceRequest, error: WebResourceError) {
