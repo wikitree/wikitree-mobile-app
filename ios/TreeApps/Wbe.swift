@@ -126,8 +126,10 @@ final class Wbe: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler {
     func runningFeatures(_ webView: WKWebView, ids: [String], result: @escaping (Set<String>) -> Void) {
         let list = (try? JSONSerialization.data(withJSONObject: ids)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         let js = "(function(ids){var h=document.documentElement;return ids.filter(function(i){return h.hasAttribute('data-wbe-'+i);}).join(',');})(\(list))"
-        webView.evaluateJavaScript(js, in: nil, in: .page) { outcome in
-            if case .success(let value) = outcome, let text = value as? String {
+        // The Objective-C method (Swift's "__" name), not the Result-taking Swift one: that lives in
+        // libswiftWebKit, which iOS 18 and older don't have, and the app would not start there.
+        webView.__evaluateJavaScript(js, inFrame: nil, in: .page) { value, error in
+            if error == nil, let text = value as? String {
                 result(Set(text.split(separator: ",").map(String.init)))
             } else {
                 result([])
@@ -318,8 +320,8 @@ final class Wbe: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler {
         // event() takes the event as a JSON string; pass that string as a JS string literal.
         guard let eventJSON = Wbe.json(event),
               let literal = Wbe.json([eventJSON]).map({ String($0.dropFirst().dropLast()) }) else { return }
-        webView.evaluateJavaScript("window.__wbeHost && window.__wbeHost.event && window.__wbeHost.event(\(literal))",
-                                   in: nil, in: .page) { _ in }
+        webView.__evaluateJavaScript("window.__wbeHost && window.__wbeHost.event && window.__wbeHost.event(\(literal))",
+                                     inFrame: nil, in: .page) { _, _ in }
     }
 
     private static func json(_ value: Any) -> String? {
@@ -616,15 +618,15 @@ enum Genie {
         webView.evaluateJavaScript(js + "\n;void 0;") { _, error in
             if let error { NSLog("Genie: genie.js failed: \(error)"); return done(false) }
             let options: [String: Any] = ["help": help ?? false]
-            webView.callAsyncJavaScript("return await window.__wtAskGenie(question, options);",
-                                        arguments: ["question": question, "options": options], in: nil, in: .page) { result in
-                switch result {
-                case .success(let note):
-                    NSLog("Genie: \(note)")
-                    done(!String(describing: note).hasPrefix("failed"))
-                case .failure(let error):
+            // The Objective-C method, not the Swift one (that needs libswiftWebKit: see runningFeatures).
+            webView.__callAsyncJavaScript("return await window.__wtAskGenie(question, options);",
+                                          arguments: ["question": question, "options": options], inFrame: nil, in: .page) { note, error in
+                if let error {
                     NSLog("Genie: \(error)")
                     done(false)
+                } else {
+                    NSLog("Genie: \(note ?? "nil")")
+                    done(!String(describing: note ?? "nil").hasPrefix("failed"))
                 }
             }
         }
