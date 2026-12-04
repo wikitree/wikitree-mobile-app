@@ -60,8 +60,8 @@ search, tablet layout, seven languages).
 - Real version numbers: the store workflows take them from the iOS project's `MARKETING_VERSION`, or
   from a tag like `v1.0.1` (see `upload-setup.md`). Test builds keep `0.1.<CI run>`.
 - Check the Play target API level required at submission time (the app targets 36).
-- The WBE build the app ships with comes from WBE's preview release (`shared/wbe.lock`). Lock the build
-  you test for submission, and check its features and hosts against `data-safety-and-privacy-labels.md`.
+- The WBE build the app ships with is the newest on WBE's preview release when the app is built
+  (`shared/wbe.lock`). Check its features and hosts against `data-safety-and-privacy-labels.md`.
 - Host `assetlinks.json` and `apple-app-site-association` on wikitree.com (see `docs/wikitree-link-setup.md`)
   so links open in the app; the description says links "can" open in the app, which stays true either way.
 

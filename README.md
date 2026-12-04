@@ -10,7 +10,7 @@ so fixes there appear in the app without a new release.
 
 | Folder | What's in it |
 | --- | --- |
-| `shared/` | Pieces any platform can use. `shell.js` is injected into the Tree Apps page to hide the site bars and report state (person, app, login) to the shell. `views.json` is the Tree App list used before the page loads its own. `wbe.lock` names the WikiTree Browser Extension build the app bundles (fetched at build time into `shared/wbe/`). |
+| `shared/` | Pieces any platform can use. `shell.js` is injected into the Tree Apps page to hide the site bars and report state (person, app, login) to the shell. `views.json` is the Tree App list used before the page loads its own. `wbe.lock` names the WikiTree Browser Extension release (preview) whose newest build the app bundles (fetched at build time into `shared/wbe/`). |
 | `android/` | The Android app (Kotlin, one Activity with a WebView). |
 | `ios/` | The iPhone and iPad app (SwiftUI, a `WKWebView`, plus the Anniversaries widget), using the same `shared/` files. Open `ios/TreeApps.xcodeproj` in Xcode and run it in the Simulator (step by step: [docs/feature-list-and-simulator-guide.md](docs/feature-list-and-simulator-guide.md)). |
 

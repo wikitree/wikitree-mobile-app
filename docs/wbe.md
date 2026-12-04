@@ -13,28 +13,31 @@ WBE's release workflows build a "webview" zip next to the Chrome and Firefox zip
 `wbe-options.js`) and WBE's images, CSS and fonts. The bundles carry WBE's own stand-in for the
 browser extension APIs.
 
-`shared/wbe.lock` names the release, the asset and its SHA-256. At build time
-`scripts/fetch-wbe.sh` downloads it, checks the SHA-256 and unpacks it into `shared/wbe/`, which
-is not committed. The Android build runs it before every build (Gradle task `fetchWbe`), and
-so does the iPhone build (the "Fetch WikiTree Browser Extension" build phase, which then copies
-`shared/wbe/` into the app as `wbe/`). Both skip the download when `shared/wbe/` already holds
-that build.
+`shared/wbe.lock` names the WBE release the app takes WBE from: `preview`. At build time
+`scripts/fetch-wbe.sh` finds the newest `*-webview.zip` on that release and unpacks it into
+`shared/wbe/`, which is not committed, so every app build has the latest WBE preview. The Android
+build runs it before every build (Gradle task `fetchWbe`), and so does the iPhone build (the
+"Fetch WikiTree Browser Extension" build phase, which then copies `shared/wbe/` into the app as
+`wbe/`). Both skip the download when `shared/wbe/` already holds the newest build, and keep the
+build they have, with a warning, when GitHub can't be reached. The workflows pass their token
+(`GH_TOKEN`) for the GitHub API call this needs.
 
-WBE's `stable`, `preview` and `test/development` releases are replaced every time their workflow
-runs, so the asset in the lock file disappears at the next WBE release. The build then takes the
-newest `*-webview.zip` on the same release instead, with a warning (its SHA-256 can't be checked,
-as the lock doesn't know it), so builds keep working. Lock it with `scripts/update-wbe.sh` when
-you've checked it. The Android CI passes its token (`GH_TOKEN`) for the GitHub API call this needs.
+WBE work for the app happens in WBE's development branch, which feeds its preview release, so a new
+WBE preview reaches the next app build with no change here.
 
-## Moving to a new WBE build
+## Pinning one WBE build
+
+To keep the app on one WBE build for a while (say, one you have tested for a store release):
 
 ```sh
-scripts/update-wbe.sh            # newest build on the release the lock names now
-scripts/update-wbe.sh preview    # or switch to another release: stable, preview, test/development
+scripts/update-wbe.sh            # pin the newest build on the release the lock names now
+scripts/update-wbe.sh stable     # or pin the newest build on another release
 ```
 
-It rewrites `shared/wbe.lock` and fetches the build. Build the app, check a profile, an edit page
-and WBE's settings on a phone, then commit the lock file.
+It adds `asset` and `sha256` to `shared/wbe.lock` and fetches the build; builds then use that
+build, checking its SHA-256. WBE replaces the assets on each release, so a pinned build stops
+downloading at WBE's next release on that tag. To go back to the newest preview, set the lock to
+just `repo` and `tag` again.
 
 To try a WBE build from your own machine without a release:
 `WBE_ZIP=/path/to/dist-webview.zip ./gradlew assembleDebug` (its SHA-256 is not checked).

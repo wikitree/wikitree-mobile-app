@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Points shared/wbe.lock at the newest webview build on a WikiTree Browser Extension release, then
-# fetches it. Commit the changed lock file; that commit is the review point for a WBE update.
+# Pins shared/wbe.lock to the newest webview build on a WikiTree Browser Extension release, then
+# fetches it. Normally the lock names only the release and every build takes its newest build; pin
+# only to keep the app on one build for a while (see docs/wbe.md).
 #
-#   scripts/update-wbe.sh                 the release named in the lock now (e.g. test/development)
-#   scripts/update-wbe.sh stable          or preview, or another release tag
+#   scripts/update-wbe.sh                 the release named in the lock now (e.g. preview)
+#   scripts/update-wbe.sh stable          or another release tag
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
