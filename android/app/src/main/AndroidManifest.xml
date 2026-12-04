@@ -17,8 +17,13 @@
         </intent>
     </queries>
 
+    <!-- enableOnBackInvokedCallback="false": apps that target Android 16 get the new "predictive"
+         Back unless they opt out, and with it Android no longer calls onBackPressed or passes the
+         Back key to dialogs. MainActivity and the page sheet use those to go back a page, so
+         without this Back would close the app or the sheet instead. -->
     <application
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

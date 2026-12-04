@@ -5,14 +5,15 @@ plugins {
 
 android {
     namespace = "org.wikitree.treeapps"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // Placeholder id for testing. Pick the final id before the first store upload,
         // because it can never change after that.
         applicationId = "org.wikitree.treeapps"
         minSdk = 26
-        targetSdk = 35
+        // Google Play takes only apps that target Android 16 (API 36) or later from 31 August 2026.
+        targetSdk = 36
         // Run numbers restarted at 1 when the project moved to a fresh repo, so add 1000
         // to stay above every earlier test build and keep installing over it.
         // The store upload workflow (.github/workflows/store-android.yml) sets APP_BUILD_NUMBER and
