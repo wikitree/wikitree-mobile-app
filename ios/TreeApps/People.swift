@@ -677,6 +677,14 @@ struct PeopleView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The version and build number in small print at the bottom, so testers who can't log in
+        // can still say which build they have.
+        .overlay(alignment: .bottom) {
+            AppVersion.label
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .padding(.bottom, 8)
+        }
         .background(Color(.systemGroupedBackground))
     }
 

@@ -231,6 +231,9 @@ struct ContentView: View {
                         }
                     ))
                 }
+                // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
+                Divider()
+                AppVersion.label
             } label: {
                 Image(systemName: "ellipsis")
                     .rotationEffect(.degrees(90))
@@ -659,4 +662,13 @@ struct OfflineView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(wtTan)
     }
+}
+
+/// "Version 1.0 (583420)": the version and build number the store upload workflow gave this build
+/// (MARKETING_VERSION and CURRENT_PROJECT_VERSION), for the ⋮ menu and the login screen, so
+/// testers can say which build they have.
+enum AppVersion {
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    static var label: Text { Text("Version \(version) (\(build))") }
 }

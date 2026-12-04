@@ -15,6 +15,7 @@
     <string name="menu_show_bars">WikiTree-paginabalken tonen</string>
     <string name="menu_hide_bars">WikiTree-paginabalken verbergen</string>
     <string name="menu_auto_landscape">Liggend voor brede grafieken</string>
+    <string name="menu_version">Versie %1$s (%2$s)</string>
     <string name="controls">Bediening van deze app tonen of verbergen</string>
     <string name="controls_hint">De bediening van deze app is verborgen. Tik op ⚙ of veeg omlaag over de groene balk om die te tonen.</string>
     <string name="offline_title">Geen verbinding</string>

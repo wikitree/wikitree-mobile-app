@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.ClipData
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.content.pm.ShortcutInfo
@@ -41,6 +42,7 @@ import android.widget.Toast
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -954,6 +956,8 @@ class MainActivity : Activity() {
             m.add(0, 6, 5, R.string.menu_auto_landscape).setCheckable(true)
                 .setChecked(prefs.getBoolean(KEY_AUTO_ROTATE, true))
         }
+        // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
+        m.add(0, 12, 6, appVersion(this)).isEnabled = false
         menu.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> if (loggedIn) {
@@ -1101,4 +1105,14 @@ class MainActivity : Activity() {
         private const val ACTION_PEOPLE = LinkActivity.ACTION_PEOPLE
 
     }
+}
+
+/** "Version 1.0 (583420)": the version and build number the store upload workflow gave this build, for the ⋮ menu and the login screen, so testers can say which build they have. */
+internal fun appVersion(context: Context): String = try {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    context.getString(
+        R.string.menu_version, info.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(info).toString(),
+    )
+} catch (e: Exception) {
+    ""
 }

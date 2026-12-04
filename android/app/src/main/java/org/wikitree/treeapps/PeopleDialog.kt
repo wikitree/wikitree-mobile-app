@@ -286,7 +286,6 @@ class PeopleDialog(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(24), dp(24), dp(48))
-            setBackgroundColor(activity.getColor(R.color.wt_tan))
         }
         column.addView(TextView(activity).apply {
             text = activity.getString(R.string.login_needed)
@@ -314,7 +313,24 @@ class PeopleDialog(
             // Not wider than a phone, so it still reads as a button on a tablet.
             width = minOf(activity.resources.displayMetrics.widthPixels - dp(48), dp(420))
         })
-        return column
+        // The version and build number in small print at the bottom, so testers who can't log in
+        // can still say which build they have.
+        val version = TextView(activity).apply {
+            text = appVersion(activity)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextColor(activity.getColor(R.color.text_secondary))
+            setPadding(dp(8), dp(8), dp(8), dp(12))
+        }
+        return android.widget.FrameLayout(activity).apply {
+            setBackgroundColor(activity.getColor(R.color.wt_tan))
+            addView(column, android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+            ))
+            addView(version, android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ))
+        }
     }
 
     /**
