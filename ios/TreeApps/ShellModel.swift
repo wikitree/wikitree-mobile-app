@@ -460,6 +460,17 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         refreshSoon()
     }
 
+    /// iOS stopped the page (short of memory with a big chart, often while the app was in the
+    /// background). The web view would stay white until the app was restarted, so load it again.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        loading = false
+        if webView.url != nil {
+            webView.reload()
+        } else if started {
+            load(startURL())
+        }
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         loading = false
         let error = error as NSError

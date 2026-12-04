@@ -599,6 +599,12 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
         decisionHandler(.allow)
     }
 
+    /// iOS stopped the page (short of memory): load it again rather than leave the sheet white.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        loading = false
+        webView.reload()
+    }
+
     /// Links that ask for a new window open in this one.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
