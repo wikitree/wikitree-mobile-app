@@ -12,6 +12,15 @@
 	<!-- WT+ Maps shows a map from plus.wikitree.com in a frame. That server offers only TLS 1.2
 	     without forward secrecy, which App Transport Security refuses, so the frame stayed blank.
 	     Allow that one host without forward secrecy (it is still HTTPS with a valid certificate). -->
+	<!-- Uploading a photo to a profile: the page's file picker offers Take Photo (camera) and the
+	     photo library, and the share sheet's Save Image adds a chart picture to Photos. Without
+	     these strings iOS ends the app the moment one of them is used. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Tree Apps uses the camera when you take a photo to upload to a WikiTree profile.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Tree Apps opens your photos when you choose one to upload to a WikiTree profile.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tree Apps saves a chart picture to your photos when you choose Save Image.</string>
 	<!-- Voice search in the name search: the microphone, and the phone's speech recognition. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Tree Apps listens when you tap the microphone in search, so you can say a name to look for.</string>
