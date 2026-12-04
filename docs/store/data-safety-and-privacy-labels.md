@@ -41,7 +41,7 @@ against a November 2026 webview build; **CONFIRM** against the build the app shi
 **Does your app collect or share any of the required user data types?** Yes.
 
 **Is all of the user data collected by your app encrypted in transit?** Yes (HTTPS only; the manifest
-allows no cleartext traffic by default on targetSdk 35).
+allows no cleartext traffic by default on targetSdk 36).
 
 **Do you provide a way for users to request that their data is deleted?** Yes: the app's own data is
 deleted by logging out / clearing data; WikiTree account data via **[WikiTree's account-closing help
@@ -97,8 +97,8 @@ After a restore or a new phone the member enters the key and WBE settings again.
 - **Permissions**: `INTERNET`, `POST_NOTIFICATIONS` (optional Anniversaries reminder, asked at the moment
   the user turns it on), `RECEIVE_BOOT_COMPLETED` (re-arms the daily widget/reminder alarm). None are
   sensitive permissions needing a declaration form.
-- **Target API level**: the app targets 35. **CONFIRM at submission time** the level Play requires for
-  new apps then (Play normally requires the latest-but-one; from 31 August 2026 that may be 36).
+- **Target API level**: the app targets 36 (Android 16), which Play requires from 31 August 2026.
+  Check at submission time whether Play asks for a newer level by then.
 
 ---
 

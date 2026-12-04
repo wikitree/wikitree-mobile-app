@@ -59,7 +59,7 @@ search, tablet layout, seven languages).
 - ~~Add `ITSAppUsesNonExemptEncryption = NO` to the iOS Info.plist.~~ Done.
 - Real version numbers: the store workflows take them from the iOS project's `MARKETING_VERSION`, or
   from a tag like `v1.0.1` (see `upload-setup.md`). Test builds keep `0.1.<CI run>`.
-- Check the Play target API level required at submission time (the app targets 35).
+- Check the Play target API level required at submission time (the app targets 36).
 - The WBE build the app ships with comes from WBE's preview release (`shared/wbe.lock`). Lock the build
   you test for submission, and check its features and hosts against `data-safety-and-privacy-labels.md`.
 - Host `assetlinks.json` and `apple-app-site-association` on wikitree.com (see `docs/wikitree-link-setup.md`)
