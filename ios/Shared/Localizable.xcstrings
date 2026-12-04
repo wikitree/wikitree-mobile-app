@@ -2473,6 +2473,46 @@
         }
       }
     },
+    "Log in on the WikiTree page": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auf der WikiTree-Seite anmelden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Iniciar sesión en la página de WikiTree"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Se connecter sur la page WikiTree"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Accedi dalla pagina di WikiTree"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Inloggen op de WikiTree-pagina"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Logga in på WikiTree-sidan"
+          }
+        }
+      }
+    },
     "Log in to WikiTree": {
       "localizations": {
         "de": {
@@ -5995,6 +6035,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "WikiTree svarade inte. Kontrollera anslutningen och försök igen."
+          }
+        }
+      }
+    },
+    "WikiTree is taking a while. You can keep waiting, or log in on the WikiTree page instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree braucht eine Weile. Du kannst weiter warten oder dich stattdessen auf der WikiTree-Seite anmelden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree está tardando. Puedes seguir esperando o iniciar sesión en la página de WikiTree."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree met du temps à répondre. Vous pouvez patienter ou vous connecter sur la page WikiTree."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree ci sta mettendo un po’. Puoi continuare ad aspettare o accedere dalla pagina di WikiTree."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree doet er even over. Je kunt blijven wachten of in plaats daarvan inloggen op de WikiTree-pagina."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree tar en stund. Du kan vänta kvar eller logga in på WikiTree-sidan i stället."
           }
         }
       }

@@ -1076,6 +1076,18 @@ struct LoginView: View {
                 if let error = login.error {
                     Section { Text(error).foregroundStyle(.red) }
                 }
+                if login.busy, login.slow {
+                    // WikiTree can be slow, and on some iPads the unseen login has stalled. Rather
+                    // than leave a spinner with no way on, offer the WikiTree page itself.
+                    Section {
+                        Text("WikiTree is taking a while. You can keep waiting, or log in on the WikiTree page instead.")
+                            .font(.callout)
+                        Button("Log in on the WikiTree page") {
+                            login.cancel()
+                            webPage = .init(url: URL(string: "https://www.wikitree.com/index.php?title=Special:Userlogin")!)
+                        }
+                    }
+                }
                 Section {
                     Button(action: go) {
                         HStack {
@@ -1097,9 +1109,13 @@ struct LoginView: View {
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { login.cancel(); dismiss() } }
             }
         }
+        // The unseen login web view lives here, inside this sheet, so it is always in the window
+        // the member is looking at (an iPad can have several of the app's windows open).
+        .background(LoginWebHost(login: login).frame(width: 1, height: 1).allowsHitTesting(false))
+        .onDisappear { login.cancel() }
         .tint(wtAccent)
         .sheet(item: $webPage, onDismiss: { dismiss() }) { PageSheet(url: $0.url) }
     }
@@ -1119,6 +1135,10 @@ struct LoginView: View {
 @MainActor final class WikiTreeLogin: NSObject, ObservableObject, WKNavigationDelegate {
     @Published private(set) var busy = false
     @Published private(set) var error: String?
+    /// The login has run for a while without an answer: the form offers the WikiTree page.
+    @Published private(set) var slow = false
+    /// A view inside the login sheet (see `LoginWebHost`) that holds the unseen web view.
+    weak var host: UIView?
 
     private var web: WKWebView?
     private var step = 0
@@ -1129,6 +1149,7 @@ struct LoginView: View {
 
     func logIn(email: String, password: String, done: @escaping (Bool) -> Void) {
         busy = true
+        slow = false
         error = nil
         self.email = email
         self.password = password
@@ -1139,14 +1160,27 @@ struct LoginView: View {
         web.alpha = 0.01
         web.isUserInteractionEnabled = false
         web.navigationDelegate = self
-        // Off screen it could be paused, so it sits, unseen, in the key window.
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.addSubview(web)
+        // Off screen, or in a window nobody is looking at, WebKit pauses it and the login never
+        // finishes. So it sits, unseen, inside the login sheet itself. Picking "the" key window
+        // from the app's scenes was not safe: on an iPad with more than one of the app's windows
+        // the first one found can be in the background.
+        if let host, host.window != nil {
+            host.addSubview(web)
+        } else {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+            scene?.keyWindow?.addSubview(web)
+        }
         self.web = web
         // WikiTree's own login page, filled in and sent as a person would; that also takes care
         // of anything the site checks first (its firewall's challenge, a session cookie).
         step = 0
         tries = 0
         web.load(URLRequest(url: URL(string: "https://www.wikitree.com/index.php?title=Special:Userlogin")!))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.web === web, self.busy else { return }
+            self.slow = true
+        }
         // A login that hangs gives up after a minute. WikiTree can be slow (pages taking 25s or
         // more), and it may have logged the member in even though its last page has not finished
         // loading, so the cookies are checked before calling it a failure.
@@ -1247,9 +1281,17 @@ struct LoginView: View {
               "wpEmail": email, "wpPassword": password])
     }
 
+    /// Stop a login under way, quietly (the member cancelled or chose the WikiTree page).
+    func cancel() {
+        guard busy else { return }
+        done = nil
+        finish(false, nil)
+    }
+
     private func finish(_ ok: Bool, _ message: String?) {
         guard busy else { return }
         busy = false
+        slow = false
         error = message
         email = ""
         password = ""
@@ -1260,6 +1302,20 @@ struct LoginView: View {
         self.done = nil
         done?(ok)
     }
+}
+
+/// An empty 1×1 view in the login sheet that holds `WikiTreeLogin`'s unseen web view.
+private struct LoginWebHost: UIViewRepresentable {
+    let login: WikiTreeLogin
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        view.isUserInteractionEnabled = false
+        login.host = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { login.host = view }
 }
 
 /// Genie's ? on the start screen: what to type, as examples to tap (Genie's own, from WBE's chat.js),
