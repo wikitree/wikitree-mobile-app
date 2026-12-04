@@ -127,5 +127,5 @@ Build numbers (iOS build, Android version code) are set automatically from the t
 upload is higher than the last, re-runs included. Moving a build from testing to the public App Store or
 Play production is done in App Store Connect and Play Console, after their review.
 
-The WikiTree Browser Extension build inside the app is the one locked in `shared/wbe.lock` (see
-`docs/wbe.md`), so lock the build you have tested before releasing.
+The WikiTree Browser Extension inside the app is the newest WBE preview at the time of the build (see
+`docs/wbe.md`). To hold one back, pin it with `scripts/update-wbe.sh`.

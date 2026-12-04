@@ -1,6 +1,4 @@
 {
   "repo": "wikitree/wikitree-browser-extension",
-  "tag": "preview",
-  "asset": "wbe-preview-2.21.2-5cba10e-webview.zip",
-  "sha256": "ceffd13ff5b51350f8abd394d6bf247ceff68bd84bc576761f9ac0fee55aac2c"
+  "tag": "preview"
 }

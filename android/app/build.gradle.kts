@@ -81,8 +81,9 @@ dependencies {
 // The page-hiding script and the Tree App list live in ../shared so an iOS app can use the same files.
 android.sourceSets.getByName("main").assets.srcDirs("../../shared")
 
-// The WikiTree Browser Extension's webview build, from the WBE release named in shared/wbe.lock,
-// unpacked into shared/wbe/ (so into the assets above, under wbe/). See docs/wbe.md.
+// The WikiTree Browser Extension's webview build: the newest on the WBE release named in
+// shared/wbe.lock (normally preview), unpacked into shared/wbe/ (so into the assets above, under
+// wbe/). See docs/wbe.md.
 val fetchWbe by tasks.registering(Exec::class) {
     val root = rootProject.projectDir.parentFile
     workingDir = root
@@ -90,5 +91,8 @@ val fetchWbe by tasks.registering(Exec::class) {
     inputs.file(File(root, "shared/wbe.lock"))
     inputs.property("wbeZip", System.getenv("WBE_ZIP") ?: "")
     outputs.file(File(root, "shared/wbe/.source"))
+    // Run every build, since a newer WBE build may be out; the script skips the download when
+    // shared/wbe/ already holds the newest one.
+    outputs.upToDateWhen { false }
 }
 tasks.named("preBuild") { dependsOn(fetchWbe) }
