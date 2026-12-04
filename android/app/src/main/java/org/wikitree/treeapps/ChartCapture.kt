@@ -98,6 +98,18 @@ class ChartCapture(
         finish(picture)
     }
 
+    /**
+     * Give up without a picture: the web view's page engine has gone (see
+     * MainActivity.replaceWebView), so nothing posted to the web view will run. Take the still
+     * picture away, or it would cover the new web view.
+     */
+    fun cancel() {
+        if (finished) return
+        finished = true
+        cover?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        cover = null
+    }
+
     /** Hand over the picture (or the screen), then put the web view and the page back. */
     private fun finish(picture: Bitmap?) {
         if (finished) return

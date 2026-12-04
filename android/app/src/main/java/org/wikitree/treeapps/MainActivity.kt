@@ -21,8 +21,10 @@ import android.print.PrintManager
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -187,7 +189,7 @@ class MainActivity : Activity() {
             // run gets the start screen too: loading the Tree Apps page with nobody chosen shows
             // WikiTree's own login page to someone who is not logged in.)
             loadStart()
-            if (people) web.post { showPeople() }
+            if (people) web.post { if (!isFinishing && !isDestroyed) showPeople() }
         } else {
             // A fresh launch, or Android bringing the app back after closing it (as it does
             // after an update): offer where to go instead of reloading the last Tree App.
@@ -227,7 +229,7 @@ class MainActivity : Activity() {
 
     /** The start screen: pick a saved or recent person, or pick a Tree App. */
     private fun showStart() {
-        if (started || isFinishing) return
+        if (started || isFinishing || isDestroyed) return
         // Reached from the menu ("Home"), the Tree App stays loaded underneath: Back simply
         // returns to it, and picking the same person and app shows it as it was.
         val loaded = isTreeAppsUrl(Uri.parse(web.url ?: ""))
@@ -323,7 +325,9 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        web.saveState(outState)
+        // The web view's history is not saved here: nothing reads it back (the app starts on the
+        // start screen), and after a long session it is too big for Android, which then ends the
+        // app as it goes into the background (TransactionTooLargeException).
         outState.putBoolean(KEY_STARTED, started)
     }
 
@@ -465,6 +469,14 @@ class MainActivity : Activity() {
                 readHash(Uri.parse(url))
             }
 
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                // Android stopped the page engine (short of memory with a big chart, or it failed).
+                // Unhandled, Android would end the whole app; a new web view loads the chart again.
+                android.util.Log.w("TreeApps", "page engine gone (crashed: ${detail.didCrash()}); loading again")
+                replaceWebView(view)
+                return true
+            }
+
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) {
                     progress.visibility = View.GONE
@@ -493,6 +505,32 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    /**
+     * The page engine behind [gone] has stopped, so it can never draw or load again: put a fresh
+     * web view in its place, set up like the first, and load the chart again.
+     */
+    private fun replaceWebView(gone: WebView) {
+        if (gone !== web) {
+            (gone.parent as? ViewGroup)?.removeView(gone)
+            gone.destroy()
+            return
+        }
+        // A Share or Print in progress would wait for the old web view for ever.
+        capture?.cancel()
+        capture = null
+        val parent = gone.parent as? ViewGroup
+        val index = parent?.indexOfChild(gone) ?: -1
+        val reload = gone.url?.startsWith("http") == true
+        parent?.removeView(gone)
+        gone.destroy()
+        web = WebView(this).apply { id = R.id.web }
+        parent?.addView(web, index, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        hasControls = false
+        updateBar()
+        setUpWebView()
+        if (reload) loadStart()
     }
 
     private fun setOffline(show: Boolean) {
@@ -791,6 +829,9 @@ class MainActivity : Activity() {
         }
     }
 
+    /** A Share or Print that is getting the whole chart, if one is. */
+    private var capture: ChartCapture? = null
+
     /** What is on screen as a picture, where the page is scrolled to, or null if that fails. */
     private fun captureChart(): Bitmap? = try {
         Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888).also {
@@ -831,7 +872,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        ChartCapture(web, screen, then).start()
+        capture?.cancel()
+        capture = ChartCapture(web, screen) { capture = null; then(it) }.also { it.start() }
     }
 
     /** A picture of the whole chart for the share sheet, with a link to the same chart. */
