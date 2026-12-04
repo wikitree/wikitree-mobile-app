@@ -15,6 +15,7 @@
     <string name="menu_show_bars">WikiTree-Seitenleisten einblenden</string>
     <string name="menu_hide_bars">WikiTree-Seitenleisten ausblenden</string>
     <string name="menu_auto_landscape">Querformat für breite Diagramme</string>
+    <string name="menu_version">Version %1$s (%2$s)</string>
     <string name="controls">Steuerelemente dieser App ein- oder ausblenden</string>
     <string name="controls_hint">Die Steuerelemente dieser App sind ausgeblendet. Tippe auf ⚙ oder wische auf der grünen Leiste nach unten, um sie anzuzeigen.</string>
     <string name="offline_title">Keine Verbindung</string>

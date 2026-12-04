@@ -15,6 +15,7 @@
     <string name="menu_show_bars">Visa WikiTree-sidans fält</string>
     <string name="menu_hide_bars">Dölj WikiTree-sidans fält</string>
     <string name="menu_auto_landscape">Liggande för breda diagram</string>
+    <string name="menu_version">Version %1$s (%2$s)</string>
     <string name="controls">Visa eller dölj appens kontroller</string>
     <string name="controls_hint">Appens kontroller är dolda. Tryck på ⚙ eller svep nedåt på det gröna fältet för att visa dem.</string>
     <string name="offline_title">Ingen anslutning</string>

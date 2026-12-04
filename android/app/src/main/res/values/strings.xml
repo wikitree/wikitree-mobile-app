@@ -16,6 +16,7 @@
     <string name="menu_show_bars">Show WikiTree page bars</string>
     <string name="menu_hide_bars">Hide WikiTree page bars</string>
     <string name="menu_auto_landscape">Landscape for wide charts</string>
+    <string name="menu_version">Version %1$s (%2$s)</string>
     <string name="controls">Show or hide this app\'s controls</string>
     <string name="controls_hint">This app\'s controls are hidden. Tap ⚙ or swipe down on the green bar to show them.</string>
     <string name="offline_title">No connection</string>
