@@ -417,7 +417,11 @@ final class VoiceListener: ObservableObject {
     /// Why listening did not work, if it did not.
     @Published var note: String?
 
-    private let engine = AVAudioEngine()
+    /// Made afresh for each search, so it uses the microphone connected now (a Bluetooth headset
+    /// has another format than the phone's own, and an old engine's format would end the app).
+    private var engine = AVAudioEngine()
+    /// Counts searches, so an answer from an earlier tap that comes back late is ignored.
+    private var attempt = 0
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var silence: Timer?
@@ -429,14 +433,19 @@ final class VoiceListener: ObservableObject {
         note = nil
         heard = ""
         self.done = done
+        attempt += 1
+        let this = attempt
         SFSpeechRecognizer.requestAuthorization { status in
             Task { @MainActor in
+                // Tapped again (or stopped) while asking: only the newest tap goes on.
+                guard this == self.attempt else { return }
                 guard status == .authorized else {
                     self.note = String(localized: "Speech recognition is switched off for Tree Apps in the Settings app.")
                     return
                 }
                 AVAudioSession.sharedInstance().requestRecordPermission { granted in
                     Task { @MainActor in
+                        guard this == self.attempt, !self.listening else { return }
                         guard granted else {
                             self.note = String(localized: "The microphone is switched off for Tree Apps in the Settings app.")
                             return
@@ -467,9 +476,12 @@ final class VoiceListener: ObservableObject {
         do {
             try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+            engine = AVAudioEngine()
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0 else { throw CocoaError(.featureUnsupported) }
+            guard format.sampleRate > 0, format.channelCount > 0 else { throw CocoaError(.featureUnsupported) }
+            // A second listener on the microphone ends the app, so take any old one off first.
+            input.removeTap(onBus: 0)
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 request.append(buffer)
             }
@@ -523,6 +535,7 @@ final class VoiceListener: ObservableObject {
 
     /// Stop listening and drop what was heard.
     func stop() {
+        attempt += 1
         task?.cancel()
         task = nil
         request = nil

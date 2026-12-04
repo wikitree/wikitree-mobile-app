@@ -26,6 +26,14 @@
 	<string>Tree Apps listens when you tap the microphone in search, so you can say a name to look for.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Tree Apps turns the name you say into text for the search box. Names from your watchlist help it spell them.</string>
+	<!-- One window only. The app has one chart web view; on an iPad a second Tree Apps window
+	     (Stage Manager, or iPadOS 26's windows) took it from the first, which went blank, and the
+	     share sheet could open in the other window. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSExceptionDomains</key>
