@@ -204,12 +204,13 @@ class PeopleStore(context: Context) {
     /**
      * Search WikiTree by name, with birth and death years and places if given (see [NameSearch]):
      * the last word of the name is the last name, anything before it the first name.
-     * [done] gets the people (their dates include the birthplace) and the total number of matches,
-     * or null if the search failed. Notable people among the first [SEARCH_FETCH] matches come
-     * first, then up to [SEARCH_LIMIT] others, each in WikiTree's order. Categories and Templates
-     * come in the same call to tell notables apart.
+     * [done] gets up to [SEARCH_FETCH] people from match [start] on, in WikiTree's order (their
+     * dates include the birthplace), and the total number of matches, or null if the search
+     * failed. Categories and Templates come in the same call to tell notables apart.
+     * Without [variants] only that last name is matched; with it, WikiTree also matches names it
+     * counts as variants (George Beacall also finds Georg Bickel and Johann Georg Büchel).
      */
-    fun search(text: String, done: (List<Person>?, Int) -> Unit) {
+    fun search(text: String, start: Int = 0, variants: Boolean, done: (List<Person>?, Int) -> Unit) {
         val query = NameSearch.parse(text)
         val last = query.last
         val first = query.first
@@ -218,8 +219,9 @@ class PeopleStore(context: Context) {
                 val json = get(
                     "https://api.wikitree.com/api.php?action=searchPerson&appId=TreeAppsMobile" +
                         "&fields=Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthLocation,Categories,Templates" +
-                        "&limit=$SEARCH_FETCH&LastName=" + URLEncoder.encode(last, "UTF-8") +
-                        "&FirstName=" + URLEncoder.encode(first, "UTF-8") + query.queryString,
+                        "&limit=$SEARCH_FETCH&start=$start&LastName=" + URLEncoder.encode(last, "UTF-8") +
+                        "&FirstName=" + URLEncoder.encode(first, "UTF-8") +
+                        (if (variants) "" else "&skipVariants=1") + query.queryString,
                 )?.let { JSONArray(it).optJSONObject(0) }
                 val found = json?.optJSONArray("matches")
                 if (json == null) null
@@ -229,9 +231,6 @@ class PeopleStore(context: Context) {
                     val (name, dates) = describe(p) ?: return@mapNotNull null
                     val detail = listOf(dates, p.optString("BirthLocation")).filter { it.isNotBlank() }.joinToString("  ·  ")
                     Person(id, name, detail, "", 0, Notable.from(p))
-                }.let { list ->
-                    list.filter { it.notable != null }.sortedByDescending { it.notable!!.rank } +
-                        list.filter { it.notable == null }.take(SEARCH_LIMIT)
                 } to json.optInt("total")
             } catch (_: Exception) {
                 null
@@ -263,9 +262,15 @@ class PeopleStore(context: Context) {
     }
 
     companion object {
+        /** Matches shown at a time (besides notables): "Show more" adds this many again. */
         const val SEARCH_LIMIT = 10
-        /** Matches fetched per search: notables among them are all shown, the rest only up to [SEARCH_LIMIT]. */
+        /** Matches fetched per call: notables among them are all shown, the rest [SEARCH_LIMIT] at a time. */
         const val SEARCH_FETCH = 50
+
+        /** The matches to list: notables first (highest rank first), then the first [others] of the rest, each in WikiTree's order. */
+        fun ranked(list: List<Person>, others: Int): List<Person> =
+            list.filter { it.notable != null }.sortedByDescending { it.notable!!.rank } +
+                list.filter { it.notable == null }.take(others)
         private const val KEY_SAVED = "saved"
         private const val KEY_RECENT = "recent"
         private const val MAX_RECENT = 25

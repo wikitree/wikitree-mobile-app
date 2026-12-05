@@ -176,4 +176,9 @@
     <string name="find_no_name">Ajoutez un nom à rechercher, par exemple « Jean Martin, né 1850 ».</string>
     <string name="find_any_place">Personne ne correspondait à ce lieu, voici donc des résultats de tous lieux.</string>
     <string name="find_none_more">Personne trouvé pour « %1$s ». Essayez sans l’année ni le lieu.</string>
+    <string name="find_show_more">Afficher plus</string>
+    <string name="find_variants">Personne n’a exactement ce nom de famille, ces résultats incluent donc d’autres orthographes.</string>
+    <string name="find_more_year">%1$d sur %2$d affichés. Ajoutez une année ou un lieu de naissance pour affiner.</string>
+    <string name="find_more_count">%1$d sur %2$d affichés.</string>
+    <string name="seen_suggestions">De vos Tree Apps</string>
 </resources>

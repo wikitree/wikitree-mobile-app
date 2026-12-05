@@ -91,9 +91,18 @@ class PeopleDialog(
     private var matches: List<Person> = emptyList()
     private var searchNote: String? = null
     private var searchRun = 0
+    /** The last name search: every match fetched so far (in WikiTree's order), how many there are in all, how many of those that are not notable are listed, and how they were found. */
+    private var found: List<Person> = emptyList()
+    private var foundTotal = 0
+    private var othersShown = PeopleStore.SEARCH_LIMIT
+    private var foundBy: FoundBy? = null
+    private var loadingMore = false
+    private data class FoundBy(val query: NameSearch, val variants: Boolean, val placeDropped: Boolean)
 
     /** Watchlist people matching what is being typed, and how the last watchlist refresh went. */
     private var suggestions: List<Relative> = emptyList()
+    /** People the Tree Apps have loaded (ancestors, CC7 and so on) matching what is typed. */
+    private var seenSuggestions: List<Relative> = emptyList()
     private var watchlistNote: String? = null
     private var loadingWatchlist = false
     /** Which start-screen sections are open. Birthdays start folded: few people want them every time. */
@@ -174,14 +183,18 @@ class PeopleDialog(
                 // Only the name counts here, not "born 1850 in Yorkshire" after it.
                 val text = NameSearch.parse(s?.toString().orEmpty()).name
                 val found = if (text.length < 2 || watchlist == null) emptyList() else watchlist.suggest(text)
-                if (found == suggestions && matches.isEmpty() && searchNote == null) return
+                val seen = if (text.length < 2 || watchlist == null) emptyList() else watchlist.suggestSeen(text, except = found)
+                if (found == suggestions && seen == seenSuggestions && matches.isEmpty() && searchNote == null) return
                 suggestions = found
+                seenSuggestions = seen
                 // What was found for the old text no longer applies.
                 searchRun++
                 matches = emptyList()
                 searchNote = null
+                foundBy = null
+                loadingMore = false
                 refresh()
-                if (found.isNotEmpty()) list.setSelection(0)
+                if (found.isNotEmpty() || seen.isNotEmpty()) list.setSelection(0)
             }
         })
         find.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -514,13 +527,17 @@ class PeopleDialog(
         if (NameSearch.parse(text).isEmpty) {
             searchRun++
             suggestions = emptyList()
+            seenSuggestions = emptyList()
             matches = emptyList()
             searchNote = activity.getString(R.string.find_no_name)
             refresh()
             return
         }
         val run = ++searchRun
+        foundBy = null
+        loadingMore = false
         suggestions = emptyList()
+        seenSuggestions = emptyList()
         matches = emptyList()
         searchNote = activity.getString(R.string.find_searching)
         refresh()
@@ -529,27 +546,85 @@ class PeopleDialog(
     }
 
     /**
-     * Look [query] up and list the matches. A place is easily misheard or spelled another way, so
-     * when nobody matches with it, the search is tried once more without it, and says so.
+     * Look [query] up and list the matches. The last name is matched exactly as typed first; when
+     * nobody has it, WikiTree's variants of it are tried (a name is often spelled several ways),
+     * and the list says so. A place is easily misheard or spelled another way, so when still
+     * nobody matches with it, the search is tried once more without it, and says so.
      */
-    private fun search(run: Int, text: String, query: NameSearch, placeDropped: Boolean) {
-        store.search(query.text()) { found, total ->
+    private fun search(run: Int, text: String, query: NameSearch, placeDropped: Boolean, variants: Boolean = false) {
+        store.search(query.text(), variants = variants) { page, total ->
             if (run != searchRun) return@search
             val hasPlace = query.bornPlace.isNotEmpty() || query.diedPlace.isNotEmpty()
-            if (found != null && found.isEmpty() && hasPlace) {
-                search(run, text, query.copy(bornPlace = "", diedPlace = ""), placeDropped = true)
-                return@search
+            if (page != null && page.isEmpty()) {
+                if (!variants) {
+                    search(run, text, query, placeDropped, variants = true)
+                    return@search
+                }
+                if (hasPlace) {
+                    search(run, text, query.copy(bornPlace = "", diedPlace = ""), placeDropped = true)
+                    return@search
+                }
             }
-            matches = found.orEmpty().map { it.copy(view = currentView) }
-            searchNote = when {
-                found == null -> activity.getString(R.string.find_failed)
-                found.isEmpty() -> activity.getString(if (query.hasMore || placeDropped) R.string.find_none_more else R.string.find_none, text)
-                placeDropped -> activity.getString(R.string.find_any_place)
-                total > found.size -> activity.getString(R.string.find_more, found.size, total)
-                else -> null
+            if (page == null) {
+                matches = emptyList()
+                searchNote = activity.getString(R.string.find_failed)
+            } else {
+                found = page
+                foundTotal = total
+                othersShown = PeopleStore.SEARCH_LIMIT
+                foundBy = FoundBy(query, variants, placeDropped)
+                showMatches(text)
             }
             refresh()
             list.setSelection(0)
+        }
+    }
+
+    /** List what has been found so far, with a note on how it was found or how to narrow it down. */
+    private fun showMatches(text: String = "") {
+        val by = foundBy ?: return
+        matches = PeopleStore.ranked(found, othersShown).map { it.copy(view = currentView) }
+        searchNote = when {
+            matches.isEmpty() -> activity.getString(if (by.query.hasMore || by.placeDropped) R.string.find_none_more else R.string.find_none, text)
+            by.placeDropped -> activity.getString(R.string.find_any_place)
+            by.variants -> activity.getString(R.string.find_variants)
+            foundTotal > matches.size -> when {
+                by.query.first.isEmpty() -> activity.getString(R.string.find_more, matches.size, foundTotal)
+                by.query.born.isEmpty() && by.query.bornPlace.isEmpty() -> activity.getString(R.string.find_more_year, matches.size, foundTotal)
+                else -> activity.getString(R.string.find_more_count, matches.size, foundTotal)
+            }
+            else -> null
+        }
+    }
+
+    private fun canShowMore() = foundBy != null && matches.isNotEmpty() &&
+        (found.count { it.notable == null } > othersShown || found.size < foundTotal)
+
+    /** List more matches: those already fetched first, then the next page from WikiTree. */
+    private fun showMore() {
+        val by = foundBy ?: return
+        if (loadingMore) return
+        val others = found.count { it.notable == null }
+        if (others >= othersShown + PeopleStore.SEARCH_LIMIT || found.size >= foundTotal) {
+            othersShown += PeopleStore.SEARCH_LIMIT
+            showMatches()
+            refresh()
+            return
+        }
+        val run = searchRun
+        loadingMore = true
+        refresh()
+        store.search(by.query.text(), start = found.size, variants = by.variants) { page, _ ->
+            if (run != searchRun) return@search
+            loadingMore = false
+            val known = found.map { it.id.lowercase() }.toSet()
+            val more = page.orEmpty().filter { it.id.lowercase() !in known }
+            // Nothing new: the total was larger than what WikiTree will hand out, so stop here.
+            if (more.isEmpty() && page != null) foundTotal = found.size
+            found = found + more
+            othersShown += PeopleStore.SEARCH_LIMIT
+            showMatches()
+            refresh()
         }
     }
 
@@ -577,10 +652,19 @@ class PeopleDialog(
                     add(Row.Item(Person(it.id, it.name, listOf(it.dates, it.place).filter(String::isNotBlank).joinToString("  ·  "), currentView, 0), saved = it.id.lowercase() in savedIds, inSaved = false, match = true))
                 }
             }
+            if (seenSuggestions.isNotEmpty()) {
+                add(Row.Header(activity.getString(R.string.seen_suggestions)))
+                seenSuggestions.forEach {
+                    add(Row.Item(Person(it.id, it.name, listOf(it.dates, it.place).filter(String::isNotBlank).joinToString("  ·  "), currentView, 0), saved = it.id.lowercase() in savedIds, inSaved = false, match = true))
+                }
+            }
             if (matches.isNotEmpty() || searchNote != null) {
                 add(Row.Header(activity.getString(R.string.find_matches)))
                 matches.forEach { add(Row.Item(it, saved = it.id.lowercase() in savedIds, inSaved = false, match = true)) }
                 searchNote?.let { add(Row.Empty(it)) }
+                if (canShowMore()) {
+                    add(Row.Action(activity.getString(if (loadingMore) R.string.find_searching else R.string.find_show_more)) { showMore() })
+                }
             }
             if (start != null && watchlist != null) addBirthdays(watchlist, savedIds)
             add(heading(activity.getString(R.string.people_saved), "saved", saved.size))

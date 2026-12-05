@@ -176,4 +176,9 @@
     <string name="find_no_name">Voeg een naam toe om te zoeken, zoals ‘Jan de Vries, geboren 1850’.</string>
     <string name="find_any_place">Niemand paste bij die plaats, dus dit zijn resultaten van elke plaats.</string>
     <string name="find_none_more">Niemand gevonden voor ‘%1$s’. Probeer het zonder jaar of plaats.</string>
+    <string name="find_show_more">Meer tonen</string>
+    <string name="find_variants">Niemand heeft precies die achternaam, dus hier staan ook andere spellingen bij.</string>
+    <string name="find_more_year">%1$d van %2$d getoond. Voeg een geboortejaar of -plaats toe om te verfijnen.</string>
+    <string name="find_more_count">%1$d van %2$d getoond.</string>
+    <string name="seen_suggestions">Uit je Tree Apps</string>
 </resources>

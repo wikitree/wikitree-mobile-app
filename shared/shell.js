@@ -1894,9 +1894,64 @@
             note.style.opacity = "0.8";
         }, 10000);
     };
+    // People the Tree Apps load (ancestors, descendants, CC7 and so on), for the app's name
+    // suggestions: the People screen offers them while typing, as it does the watchlist. Every
+    // API answer is looked through for profiles (anything with a WikiTree ID and a name); the
+    // app takes what has gathered with __wtShellTakePeople() and keeps it on the phone.
+    var SEEN_FIELDS = ["Name", "FirstName", "RealName", "LastNameAtBirth", "LastNameCurrent",
+        "BirthDate", "DeathDate", "BirthDecade", "DeathDecade", "BirthLocation"];
+    var SEEN_MAX = 20000;
+    var seenPeople = {};
+    var seenCount = 0;
+    var seenWalk = function (v, depth) {
+        if (!v || typeof v !== "object" || depth > 12) return;
+        if (Array.isArray(v)) {
+            for (var i = 0; i < v.length; i++) seenWalk(v[i], depth + 1);
+            return;
+        }
+        if (typeof v.Name === "string" && /^\S+-\d+$/.test(v.Name) && (v.FirstName || v.RealName || v.LastNameAtBirth)) {
+            if (!seenPeople[v.Name] && seenCount < SEEN_MAX) {
+                var p = {};
+                SEEN_FIELDS.forEach(function (f) { if (typeof v[f] === "string" && v[f]) p[f] = v[f]; });
+                seenPeople[v.Name] = p;
+                seenCount++;
+            }
+        }
+        for (var k in v) {
+            if (Object.prototype.hasOwnProperty.call(v, k) && v[k] && typeof v[k] === "object") seenWalk(v[k], depth + 1);
+        }
+    };
+    // Looks through an API answer once it has arrived, after the app has had its turn.
+    var seenFrom = function (input, promise) {
+        try {
+            var url = typeof input === "string" ? input : input && input.url;
+            if (!url || !SAVE_API.test(new URL(url, location.href).href)) return promise;
+        } catch (e) {
+            return promise;
+        }
+        promise.then(function (res) {
+            if (!res || !res.ok) return;
+            res.clone().text().then(function (body) {
+                setTimeout(function () {
+                    try { seenWalk(JSON.parse(body), 0); } catch (e) {}
+                }, 0);
+            }).catch(function () {});
+        }, function () {});
+        return promise;
+    };
+    window.__wtShellTakePeople = function () {
+        var list = [];
+        for (var id in seenPeople) list.push(seenPeople[id]);
+        seenPeople = {};
+        seenCount = 0;
+        return JSON.stringify(list);
+    };
     var realFetch = window.fetch;
     if (realFetch && window.indexedDB && window.Response && window.URLSearchParams) {
         window.fetch = function (input, init) {
+            return seenFrom(input, savedFetch.apply(this, arguments));
+        };
+        var savedFetch = function (input, init) {
             var self = this, args = arguments;
             var key = savedKey(input, init);
             if (!key) return realFetch.apply(self, args);

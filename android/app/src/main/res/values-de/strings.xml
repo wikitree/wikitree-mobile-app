@@ -176,4 +176,9 @@
     <string name="find_no_name">Gib einen Namen zum Suchen an, etwa „Hans Müller, geboren 1850“.</string>
     <string name="find_any_place">Niemand passte zu diesem Ort, daher sind dies Treffer von jedem Ort.</string>
     <string name="find_none_more">Niemand gefunden für „%1$s“. Versuche es ohne Jahr oder Ort.</string>
+    <string name="find_show_more">Mehr anzeigen</string>
+    <string name="find_variants">Niemand hat genau diesen Nachnamen, daher sind auch andere Schreibweisen dabei.</string>
+    <string name="find_more_year">%1$d von %2$d werden angezeigt. Ein Geburtsjahr oder -ort grenzt die Suche ein.</string>
+    <string name="find_more_count">%1$d von %2$d werden angezeigt.</string>
+    <string name="seen_suggestions">Aus deinen Tree Apps</string>
 </resources>

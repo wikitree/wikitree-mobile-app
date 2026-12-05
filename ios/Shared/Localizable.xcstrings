@@ -1993,6 +1993,46 @@
         }
       }
     },
+    "From your Tree Apps": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aus deinen Tree Apps"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "De tus Tree Apps"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "De vos Tree Apps"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Dalle tue Tree Apps"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Uit je Tree Apps"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Från dina Tree Apps"
+          }
+        }
+      }
+    },
     "From your watchlist": {
       "localizations": {
         "de": {
@@ -3069,6 +3109,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Ingen hittades för ”%@”. Prova utan år eller plats."
+          }
+        }
+      }
+    },
+    "Nobody has that last name exactly, so these include other spellings of it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Niemand hat genau diesen Nachnamen, daher sind auch andere Schreibweisen dabei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nadie tiene exactamente ese apellido, así que se incluyen otras grafías."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Personne n’a exactement ce nom de famille, ces résultats incluent donc d’autres orthographes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nessuno ha esattamente quel cognome, quindi sono incluse altre grafie."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Niemand heeft precies die achternaam, dus hier staan ook andere spellingen bij."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ingen har exakt det efternamnet, så här ingår även andra stavningar."
           }
         }
       }
@@ -4713,6 +4793,46 @@
         }
       }
     },
+    "Show more": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mehr anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mostrar más"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Afficher plus"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mostra altri"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Meer tonen"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Visa fler"
+          }
+        }
+      }
+    },
     "Show this app's controls": {
       "localizations": {
         "de": {
@@ -4749,6 +4869,86 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Visa appens kontroller"
+          }
+        }
+      }
+    },
+    "Showing %lld of %lld.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$lld von %2$lld werden angezeigt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Se muestran %1$lld de %2$lld."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$lld sur %2$lld affichés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Visualizzati %1$lld di %2$lld."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$lld van %2$lld getoond."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Visar %1$lld av %2$lld."
+          }
+        }
+      }
+    },
+    "Showing %lld of %lld. Add a birth year or place to narrow it down.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$lld von %2$lld werden angezeigt. Ein Geburtsjahr oder -ort grenzt die Suche ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Se muestran %1$lld de %2$lld. Añade un año o lugar de nacimiento para acotar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$lld sur %2$lld affichés. Ajoutez une année ou un lieu de naissance pour affiner."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Visualizzati %1$lld di %2$lld. Aggiungi un anno o un luogo di nascita per restringere."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$lld van %2$lld getoond. Voeg een geboortejaar of -plaats toe om te verfijnen."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Visar %1$lld av %2$lld. Lägg till ett födelseår eller en födelseort för att begränsa."
           }
         }
       }

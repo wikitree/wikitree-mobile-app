@@ -18,6 +18,16 @@ final class WatchlistStore: ObservableObject {
     @Published private(set) var notify = UserDefaults.standard.bool(forKey: "birthdayNotify")
 
     private var lowered: [String] = []
+    /// People the Tree Apps have loaded (ancestors, descendants, CC7 and so on), newest first, for
+    /// name suggestions too. Kept in the app's own folder (not shared with the widget).
+    private(set) var seen: [Relative] = []
+    private var seenLowered: [String] = []
+    private nonisolated static let maxSeen = 20_000
+    private nonisolated static var seenURL: URL {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("seen.tsv")
+    }
 
     private nonisolated static let api = "https://www.wikitree.com/api.php"
     private nonisolated static let week: TimeInterval = 7 * 24 * 60 * 60
@@ -39,6 +49,8 @@ final class WatchlistStore: ObservableObject {
         Task {
             let stored = await Task.detached { WatchlistFile.read() }.value
             self.set(stored)
+            let seen = await Task.detached { WatchlistFile.read(Self.seenURL) }.value
+            self.setSeen(seen + self.seen)
             self.scheduleNotifications()
             // A list stored before death dates were kept is fetched again straight away, so the
             // widget and the start screen get deaths without waiting for the weekly refresh.
@@ -57,16 +69,42 @@ final class WatchlistStore: ObservableObject {
         lowered = list.map { $0.name.lowercased() }
     }
 
+    private func setSeen(_ list: [Relative]) {
+        var ids = Set<String>()
+        seen = Array(list.filter { ids.insert($0.id.lowercased()).inserted }.prefix(Self.maxSeen))
+        seenLowered = seen.map { $0.name.lowercased() }
+    }
+
+    /// Add people a Tree App has loaded: the raw profiles __wtShellTakePeople() hands over.
+    func addSeen(_ profiles: [[String: Any]]) {
+        let fresh = profiles.compactMap(Self.relative)
+        guard !fresh.isEmpty else { return }
+        setSeen(fresh + seen)
+        let list = seen
+        Task.detached { try? WatchlistFile.write(list, to: Self.seenURL) }
+    }
+
     /// People with a name word starting with every word typed, e.g. "geo bea" finds George Beacall.
     func suggest(_ text: String, limit: Int = 6) -> [Relative] {
+        Self.match(text, people, lowered, limit: limit)
+    }
+
+    /// The same, among the people the Tree Apps have loaded, leaving out anyone in `except`.
+    func suggestSeen(_ text: String, limit: Int = 6, except: [Relative] = []) -> [Relative] {
+        let skip = Set(except.map { $0.id.lowercased() })
+        return Self.match(text, seen, seenLowered, limit: limit + skip.count).filter { !skip.contains($0.id.lowercased()) }
+            .prefix(limit).map { $0 }
+    }
+
+    private static func match(_ text: String, _ list: [Relative], _ names: [String], limit: Int) -> [Relative] {
         func words(_ s: String) -> [Substring] { s.split { $0.isWhitespace || $0 == "(" || $0 == ")" } }
         let typed = words(text.lowercased())
-        guard !typed.isEmpty else { return [] }
+        guard !typed.isEmpty, limit > 0 else { return [] }
         var found: [Relative] = []
-        for (i, name) in lowered.enumerated() {
+        for (i, name) in names.enumerated() {
             let parts = words(name)
             if typed.allSatisfy({ t in parts.contains { $0.hasPrefix(t) } }) {
-                found.append(people[i])
+                found.append(list[i])
                 if found.count == limit { break }
             }
         }
@@ -208,6 +246,9 @@ final class WatchlistStore: ObservableObject {
         fetchedAt = nil
         note = nil
         set([])
+        // What the Tree Apps loaded can include profiles only that member may see.
+        try? FileManager.default.removeItem(at: Self.seenURL)
+        setSeen([])
         WidgetCenter.shared.reloadAllTimelines()
         scheduleNotifications()
     }

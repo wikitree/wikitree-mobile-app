@@ -247,16 +247,19 @@ final class PeopleStore: ObservableObject {
         }.resume()
     }
 
+    /// Matches shown at a time (besides notables): "Show more" adds this many again.
     static let searchLimit = 10
-    /// Matches fetched per search: notables among them are all shown, the rest only up to `searchLimit`.
+    /// Matches fetched per call: notables among them are all shown, the rest `searchLimit` at a time.
     static let searchFetch = 50
 
     /// Search WikiTree by name, with birth and death years and places if given (see NameSearch):
-    /// the last word of the name is the last name, anything before it the first name. `done` gets the people (their dates include the birthplace) and the total number of
-    /// matches, or nil if the search failed. Notable people among the first `searchFetch` matches
-    /// come first, then up to `searchLimit` others, each in WikiTree's order. Categories and
-    /// Templates come in the same call to tell notables apart.
-    func search(_ text: String, done: @escaping ([Person]?, Int) -> Void) {
+    /// the last word of the name is the last name, anything before it the first name. `done` gets
+    /// up to `searchFetch` people from match `start` on, in WikiTree's order (their dates include
+    /// the birthplace), and the total number of matches, or nil if the search failed. Categories
+    /// and Templates come in the same call to tell notables apart.
+    /// Without `variants` only that last name is matched; with it, WikiTree also matches names it
+    /// counts as variants (George Beacall also finds Georg Bickel and Johann Georg Büchel).
+    func search(_ text: String, start: Int = 0, variants: Bool, done: @escaping ([Person]?, Int) -> Void) {
         let query = NameSearch(text)
         var parts = URLComponents(string: "https://api.wikitree.com/api.php")!
         parts.queryItems = [
@@ -264,9 +267,10 @@ final class PeopleStore: ObservableObject {
             URLQueryItem(name: "appId", value: "TreeAppsMobile"),
             URLQueryItem(name: "fields", value: "Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthLocation,Categories,Templates"),
             URLQueryItem(name: "limit", value: String(Self.searchFetch)),
+            URLQueryItem(name: "start", value: String(start)),
             URLQueryItem(name: "LastName", value: query.last),
             URLQueryItem(name: "FirstName", value: query.first),
-        ] + query.queryItems
+        ] + (variants ? [] : [URLQueryItem(name: "skipVariants", value: "1")]) + query.queryItems
         guard let url = parts.url else { return done(nil, 0) }
         URLSession.shared.dataTask(with: url) { data, _, _ in
             var people: [Person]?
@@ -280,18 +284,19 @@ final class PeopleStore: ObservableObject {
                     return Person(id: id, name: found.name, dates: detail.joined(separator: "  ·  "),
                                   notable: Notable.from(p))
                 }
-                people = people.map { list in
-                    let notables = list.filter { $0.notable != nil }
-                    // Stable: within each rank WikiTree's own order stands.
-                    let ranked = notables.enumerated().sorted { a, b in
-                        a.element.notable!.rank != b.element.notable!.rank
-                            ? a.element.notable!.rank > b.element.notable!.rank : a.offset < b.offset
-                    }.map(\.element)
-                    return ranked + list.filter { $0.notable == nil }.prefix(Self.searchLimit)
-                }
             }
             DispatchQueue.main.async { done(people, total) }
         }.resume()
+    }
+
+    /// The matches to list: notables first (highest rank first), then the first `others` of the
+    /// rest, each in WikiTree's order.
+    static func ranked(_ list: [Person], others: Int) -> [Person] {
+        let notables = list.enumerated().filter { $0.element.notable != nil }.sorted { a, b in
+            a.element.notable!.rank != b.element.notable!.rank
+                ? a.element.notable!.rank > b.element.notable!.rank : a.offset < b.offset
+        }.map(\.element)
+        return notables + list.filter { $0.notable == nil }.prefix(others)
     }
 
     /// "Donald Cameron" and "1841–1878" from a getProfile result.
@@ -393,7 +398,16 @@ struct PeopleView: View {
     @State private var matches: [Person] = []
     @State private var searchNote: String?
     @State private var searchRun = 0
+    /// The last name search: every match fetched so far (in WikiTree's order), how many there are
+    /// in all, how many of those that are not notable are listed, and how they were found.
+    @State private var found: [Person] = []
+    @State private var foundTotal = 0
+    @State private var othersShown = PeopleStore.searchLimit
+    @State private var foundBy: (query: NameSearch, variants: Bool, placeDropped: Bool)?
+    @State private var loadingMore = false
     @State private var suggestions: [Relative] = []
+    /// People the Tree Apps have loaded (ancestors, CC7 and so on) matching what is typed.
+    @State private var seenSuggestions: [Relative] = []
     @StateObject private var voice = VoiceListener()
     @State private var allBirthdays = false
     /// A profile on www.wikitree.com, shown in a sheet with the member's WikiTree login.
@@ -519,6 +533,15 @@ struct PeopleView: View {
                         }
                     }
                 }
+                if !seenSuggestions.isEmpty {
+                    Section("From your Tree Apps") {
+                        ForEach(seenSuggestions) { s in
+                            row(Person(id: s.id, name: s.name,
+                                       dates: [s.dates, s.place].filter { !$0.isEmpty }.joined(separator: "  ·  ")),
+                                match: true)
+                        }
+                    }
+                }
                 if !matches.isEmpty || searchNote != nil {
                     Section("Matches") {
                         ForEach(matches) { p in
@@ -526,6 +549,11 @@ struct PeopleView: View {
                                 .listRowBackground(p.notable == nil ? nil : Self.notableTint)
                         }
                         if let searchNote { Text(searchNote).foregroundStyle(.secondary) }
+                        if canShowMore {
+                            Button(loadingMore ? String(localized: "Searching WikiTree…") : String(localized: "Show more"), action: showMore)
+                                .foregroundStyle(wtAccent)
+                                .disabled(loadingMore)
+                        }
                     }
                 }
                 if start != nil { birthdays }
@@ -642,9 +670,12 @@ struct PeopleView: View {
             let typed = text.trimmingCharacters(in: .whitespaces)
             let name = NameSearch(typed).name
             suggestions = name.count >= 2 ? watchlist.suggest(name) : []
+            seenSuggestions = name.count >= 2 ? watchlist.suggestSeen(name, except: suggestions) : []
             searchRun += 1
             matches = []
             searchNote = nil
+            foundBy = nil
+            loadingMore = false
         }
         .onAppear {
             // Once a week the watchlist is fetched again, quietly, if it has been loaded before.
@@ -1014,41 +1045,95 @@ struct PeopleView: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         searchRun += 1
         let run = searchRun
+        foundBy = nil
+        loadingMore = false
         guard !NameSearch(text).isEmpty else {
             searchNote = String(localized: "Add a name to search for, such as “John Smith, born 1850”.")
             return
         }
         suggestions = []
+        seenSuggestions = []
         matches = []
         searchNote = String(localized: "Searching WikiTree…")
         search(run, text, NameSearch(text), placeDropped: false)
     }
 
-    /// Look `query` up and list the matches. A place is easily misheard or spelled another way, so
-    /// when nobody matches with it, the search is tried once more without it, and says so.
-    private func search(_ run: Int, _ text: String, _ query: NameSearch, placeDropped: Bool) {
-        store.search(query.text) { found, total in
+    /// Look `query` up and list the matches. The last name is matched exactly as typed first;
+    /// when nobody has it, WikiTree's variants of it are tried (a name is often spelled several
+    /// ways), and the list says so. A place is easily misheard or spelled another way, so when
+    /// still nobody matches with it, the search is tried once more without it, and says so.
+    private func search(_ run: Int, _ text: String, _ query: NameSearch, placeDropped: Bool, variants: Bool = false) {
+        store.search(query.text, variants: variants) { list, total in
             guard run == searchRun else { return }
-            if let found, found.isEmpty, !query.bornPlace.isEmpty || !query.diedPlace.isEmpty {
-                var anywhere = query
-                anywhere.bornPlace = ""
-                anywhere.diedPlace = ""
-                return search(run, text, anywhere, placeDropped: true)
+            if let list, list.isEmpty {
+                if !variants { return search(run, text, query, placeDropped: placeDropped, variants: true) }
+                if !query.bornPlace.isEmpty || !query.diedPlace.isEmpty {
+                    var anywhere = query
+                    anywhere.bornPlace = ""
+                    anywhere.diedPlace = ""
+                    return search(run, text, anywhere, placeDropped: true, variants: false)
+                }
             }
-            matches = found ?? []
-            if found == nil {
+            guard let list else {
+                matches = []
                 searchNote = String(localized: "The search did not work. Check the connection and try again.")
-            } else if matches.isEmpty {
-                searchNote = query.hasMore || placeDropped
-                    ? String(localized: "Nobody found for “\(text)”. Try without the year or place.")
-                    : String(localized: "Nobody found for “\(text)”. Try a first name and a last name.")
-            } else if placeDropped {
-                searchNote = String(localized: "Nobody matched that place, so these matches are from any place.")
-            } else if total > matches.count {
-                searchNote = String(localized: "Showing \(matches.count) of \(total). Add a first name to narrow it down.")
-            } else {
-                searchNote = nil
+                return
             }
+            found = list
+            foundTotal = total
+            othersShown = PeopleStore.searchLimit
+            foundBy = (query, variants, placeDropped)
+            showMatches(text)
+        }
+    }
+
+    /// List what has been found so far, with a note on how it was found or how to narrow it down.
+    private func showMatches(_ text: String = "") {
+        guard let by = foundBy else { return }
+        matches = PeopleStore.ranked(found, others: othersShown)
+        if matches.isEmpty {
+            searchNote = by.query.hasMore || by.placeDropped
+                ? String(localized: "Nobody found for “\(text)”. Try without the year or place.")
+                : String(localized: "Nobody found for “\(text)”. Try a first name and a last name.")
+        } else if by.placeDropped {
+            searchNote = String(localized: "Nobody matched that place, so these matches are from any place.")
+        } else if by.variants {
+            searchNote = String(localized: "Nobody has that last name exactly, so these include other spellings of it.")
+        } else if foundTotal > matches.count {
+            searchNote = by.query.first.isEmpty
+                ? String(localized: "Showing \(matches.count) of \(foundTotal). Add a first name to narrow it down.")
+                : by.query.born.isEmpty && by.query.bornPlace.isEmpty
+                ? String(localized: "Showing \(matches.count) of \(foundTotal). Add a birth year or place to narrow it down.")
+                : String(localized: "Showing \(matches.count) of \(foundTotal).")
+        } else {
+            searchNote = nil
+        }
+    }
+
+    private var canShowMore: Bool {
+        foundBy != nil && !matches.isEmpty && (found.filter { $0.notable == nil }.count > othersShown || found.count < foundTotal)
+    }
+
+    /// List more matches: those already fetched first, then the next page from WikiTree.
+    private func showMore() {
+        guard let by = foundBy, !loadingMore else { return }
+        let others = found.filter { $0.notable == nil }.count
+        if others >= othersShown + PeopleStore.searchLimit || found.count >= foundTotal {
+            othersShown += PeopleStore.searchLimit
+            return showMatches()
+        }
+        let run = searchRun
+        loadingMore = true
+        store.search(by.query.text, start: found.count, variants: by.variants) { list, _ in
+            guard run == searchRun else { return }
+            loadingMore = false
+            let known = Set(found.map { $0.id.lowercased() })
+            let more = (list ?? []).filter { !known.contains($0.id.lowercased()) }
+            // Nothing new: the total was larger than what WikiTree will hand out, so stop here.
+            if more.isEmpty, list != nil { foundTotal = found.count }
+            found += more
+            othersShown += PeopleStore.searchLimit
+            showMatches()
         }
     }
 }

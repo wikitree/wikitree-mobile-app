@@ -45,6 +45,8 @@ class WatchlistStore(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
     private val file = File(app.filesDir, "watchlist.tsv")
+    /** People the Tree Apps have loaded (ancestors, descendants, CC7 and so on), newest first, for name suggestions too. */
+    private val seenFile = File(app.filesDir, "seen.tsv")
     private val main = Handler(Looper.getMainLooper())
 
     enum class Result { OK, LOGGED_OUT, FAILED }
@@ -76,13 +78,50 @@ class WatchlistStore(context: Context) {
     }
 
     /** People with a name word starting with every word typed, e.g. "geo bea" finds George Beacall. */
-    fun suggest(text: String, limit: Int = 6): List<Relative> {
+    fun suggest(text: String, limit: Int = 6): List<Relative> = match(text, all(), limit)
+
+    /** The same, among the people the Tree Apps have loaded, leaving out anyone in [except]. */
+    fun suggestSeen(text: String, limit: Int = 6, except: List<Relative> = emptyList()): List<Relative> {
+        val skip = except.map { it.id.lowercase() }.toSet()
+        return match(text, seen(), limit + skip.size).filter { it.id.lowercase() !in skip }.take(limit)
+    }
+
+    private fun match(text: String, list: List<Relative>, limit: Int): List<Relative> {
         val typed = text.lowercase().split(Regex("[\\s()]+")).filter { it.isNotBlank() }
         if (typed.isEmpty()) return emptyList()
-        return all().asSequence().filter { person ->
+        return list.asSequence().filter { person ->
             val words = person.name.lowercase().split(Regex("[\\s()]+"))
             typed.all { t -> words.any { it.startsWith(t) } }
         }.take(limit).toList()
+    }
+
+    fun seen(): List<Relative> = seenCached ?: read(seenFile).also { seenCached = it }
+
+    /** Add people a Tree App has loaded: the raw profiles window.__wtShellTakePeople() hands over (a JSON array). */
+    fun addSeen(json: String) {
+        Thread {
+            try {
+                val arr = JSONArray(json)
+                val fresh = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(::relative) }
+                if (fresh.isEmpty()) return@Thread
+                synchronized(seenFile) {
+                    val ids = HashSet<String>()
+                    val list = (fresh + seen()).filter { ids.add(it.id.lowercase()) }.take(MAX_PEOPLE)
+                    write(seenFile, list)
+                    seenCached = list
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    private fun write(to: File, list: List<Relative>) {
+        val text = StringBuilder()
+        for (r in list) {
+            text.append(listOf(r.id, r.name, r.birth, r.dates, r.touched, r.place, r.death)
+                .joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }).append('\n')
+        }
+        to.writeText(text.toString())
     }
 
     /** Fetch the whole watchlist again. [done] runs on the main thread. */
@@ -151,12 +190,7 @@ class WatchlistStore(context: Context) {
         }
         // People no longer on the watchlist drop out; unchanged ones keep what was stored.
         val list = index.keys.mapNotNull { fresh[it] ?: stored[it] }
-        val text = StringBuilder()
-        for (r in list) {
-            text.append(listOf(r.id, r.name, r.birth, r.dates, r.touched, r.place, r.death)
-                .joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }).append('\n')
-        }
-        file.writeText(text.toString())
+        write(file, list)
         cached = null
         prefs.edit().putLong(KEY_AT, System.currentTimeMillis()).putInt(KEY_COUNT, list.size)
             .putInt(KEY_FORMAT, FORMAT).apply()
@@ -197,8 +231,8 @@ class WatchlistStore(context: Context) {
         }
     }
 
-    private fun read(): List<Relative> = try {
-        file.useLines { lines ->
+    private fun read(from: File = file): List<Relative> = try {
+        from.useLines { lines ->
             lines.mapNotNull { line ->
                 val parts = line.split('\t')
                 if (parts.size < 4 || parts[0].isBlank()) null
@@ -214,6 +248,11 @@ class WatchlistStore(context: Context) {
     fun clear() {
         file.delete()
         cached = null
+        // What the Tree Apps loaded can include profiles only that member may see.
+        synchronized(seenFile) {
+            seenFile.delete()
+            seenCached = null
+        }
         prefs.edit().remove(KEY_AT).remove(KEY_COUNT).apply()
     }
 
@@ -238,6 +277,7 @@ class WatchlistStore(context: Context) {
 
         // Shared by every instance in the process (the app, the widget and the notification).
         @Volatile private var cached: List<Relative>? = null
+        @Volatile private var seenCached: List<Relative>? = null
         @Volatile private var refreshing = false
     }
 }

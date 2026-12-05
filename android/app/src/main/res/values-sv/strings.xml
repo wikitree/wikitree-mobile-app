@@ -176,4 +176,9 @@
     <string name="find_no_name">Lägg till ett namn att söka efter, till exempel ”Johan Andersson, född 1850”.</string>
     <string name="find_any_place">Ingen matchade den platsen, så de här träffarna är från alla platser.</string>
     <string name="find_none_more">Ingen hittades för ”%1$s”. Prova utan år eller plats.</string>
+    <string name="find_show_more">Visa fler</string>
+    <string name="find_variants">Ingen har exakt det efternamnet, så här ingår även andra stavningar.</string>
+    <string name="find_more_year">Visar %1$d av %2$d. Lägg till ett födelseår eller en födelseort för att begränsa.</string>
+    <string name="find_more_count">Visar %1$d av %2$d.</string>
+    <string name="seen_suggestions">Från dina Tree Apps</string>
 </resources>
