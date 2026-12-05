@@ -231,6 +231,7 @@ class MainActivity : Activity() {
         // Reached from the menu ("Home"), the Tree App stays loaded underneath: Back simply
         // returns to it, and picking the same person and app shows it as it was.
         val loaded = isTreeAppsUrl(Uri.parse(web.url ?: ""))
+        if (loaded) collectPeople()
         startDialog = PeopleDialog(
             activity = this,
             store = people,
@@ -255,6 +256,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        collectPeople()
         // Cookies (the WikiTree login among them) reach the disk only now and then by themselves.
         CookieManager.getInstance().flush()
     }
@@ -688,7 +690,21 @@ class MainActivity : Activity() {
     /** The People screen: saved and recent people, and a way to type a WikiTree ID. */
     private var peopleDialog: PeopleDialog? = null
 
+    /**
+     * Keep the people the Tree App on screen has loaded (ancestors, CC7 and so on), for the People
+     * screen's name suggestions (see "People the Tree Apps load" in shell.js).
+     */
+    private fun collectPeople() {
+        web.evaluateJavascript("window.__wtShellTakePeople ? __wtShellTakePeople() : null") { raw ->
+            if (raw == null || raw == "null") return@evaluateJavascript
+            // evaluateJavascript returns the string JSON-encoded, so decode twice.
+            val json = try { JSONObject("{\"v\":$raw}").getString("v") } catch (_: Exception) { return@evaluateJavascript }
+            watchlist.addSeen(json)
+        }
+    }
+
     private fun showPeople() {
+        collectPeople()
         peopleDialog?.dismiss()
         peopleDialog = PeopleDialog(
             activity = this,

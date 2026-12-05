@@ -64,8 +64,8 @@ enum WatchlistFile {
         set { defaults.set(newValue, forKey: fetchedKey) }
     }
 
-    static func read() -> [Relative] {
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+    static func read(_ file: URL? = nil) -> [Relative] {
+        guard let text = try? String(contentsOf: file ?? url, encoding: .utf8) else { return [] }
         return text.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard parts.count >= 4, !parts[0].isEmpty else { return nil }
@@ -75,12 +75,16 @@ enum WatchlistFile {
         }
     }
 
-    static func write(_ people: [Relative]) throws {
+    static func write(_ people: [Relative], to file: URL? = nil) throws {
         func clean(_ s: String) -> String { s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ") }
         let text = people.map { [$0.id, $0.name, $0.birth, $0.dates, $0.touched, $0.place, $0.death].map(clean).joined(separator: "\t") }
             .joined(separator: "\n")
-        try text.write(to: url, atomically: true, encoding: .utf8)
-        defaults.set(format, forKey: formatKey)
+        guard let file else {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            defaults.set(format, forKey: formatKey)
+            return
+        }
+        try text.write(to: file, atomically: true, encoding: .utf8)
     }
 
     /// The file's layout. Version 2 added death dates; an older file is fetched again in full.

@@ -175,4 +175,9 @@
     <string name="find_no_name">Añade un nombre para buscar, por ejemplo «Juan García, nacido 1850».</string>
     <string name="find_any_place">Nadie coincidía con ese lugar, así que estos resultados son de cualquier lugar.</string>
     <string name="find_none_more">No se encontró a nadie para «%1$s». Prueba sin el año ni el lugar.</string>
+    <string name="find_show_more">Mostrar más</string>
+    <string name="find_variants">Nadie tiene exactamente ese apellido, así que se incluyen otras grafías.</string>
+    <string name="find_more_year">Se muestran %1$d de %2$d. Añade un año o lugar de nacimiento para acotar.</string>
+    <string name="find_more_count">Se muestran %1$d de %2$d.</string>
+    <string name="seen_suggestions">De tus Tree Apps</string>
 </resources>

@@ -175,4 +175,9 @@
     <string name="find_no_name">Aggiungi un nome da cercare, per esempio «Giovanni Rossi, nato 1850».</string>
     <string name="find_any_place">Nessuno corrispondeva a quel luogo, quindi questi risultati sono di qualsiasi luogo.</string>
     <string name="find_none_more">Nessuno trovato per «%1$s». Prova senza l’anno o il luogo.</string>
+    <string name="find_show_more">Mostra altri</string>
+    <string name="find_variants">Nessuno ha esattamente quel cognome, quindi sono incluse altre grafie.</string>
+    <string name="find_more_year">Visualizzati %1$d di %2$d. Aggiungi un anno o un luogo di nascita per restringere.</string>
+    <string name="find_more_count">Visualizzati %1$d di %2$d.</string>
+    <string name="seen_suggestions">Dalle tue Tree Apps</string>
 </resources>

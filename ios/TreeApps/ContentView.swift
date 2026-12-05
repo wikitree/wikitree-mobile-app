@@ -102,12 +102,17 @@ struct ContentView: View {
         .sheet(isPresented: $showingLogin, onDismiss: { shell.reload() }) { LoginView() }
         .onAppear(perform: runQuickAction)
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.chosen)) { _ in runQuickAction() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in collectPeople() }
         .sheet(item: $shell.sheet) { item in
             PageSheet(url: item.url, listen: item.listen)
         }
         .onAppear { Rotation.apply(for: shell.started ? shell.viewKey : "") }
         // The start screen is never locked sideways, even when the last chart was a wide one.
-        .onChange(of: shell.started) { on in Rotation.apply(for: on ? shell.viewKey : "") }
+        .onChange(of: shell.started) { on in
+            Rotation.apply(for: on ? shell.viewKey : "")
+            // Home: the Tree App stays loaded underneath, so what it has loaded can be kept now.
+            if !on { collectPeople() }
+        }
         .onChange(of: shell.hasControls) { has in
             // Explain the hidden controls the first few times they are hidden.
             let shown = UserDefaults.standard.integer(forKey: "controlsHintCount")
@@ -254,7 +259,18 @@ struct ContentView: View {
     }
 
     private func askPerson() {
+        collectPeople()
         showingPeople = true
+    }
+
+    /// Keep the people the Tree App on screen has loaded (ancestors, CC7 and so on), for the
+    /// People screen's name suggestions (see "People the Tree Apps load" in shell.js).
+    private func collectPeople() {
+        shell.webView.evaluateJavaScript("window.__wtShellTakePeople ? __wtShellTakePeople() : null") { result, _ in
+            guard let text = result as? String, let data = text.data(using: .utf8),
+                  let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
+            watchlist.addSeen(list)
+        }
     }
 
     /// Act on a home-screen quick action: open the chosen person, or the People screen.

@@ -188,4 +188,9 @@
     <string name="wbe_clipboard" translatable="false">Clipboard</string>
     <string name="wbe_wikitable" translatable="false">Wikitable Wizard</string>
     <string name="wbe_color_blind" translatable="false">Color Blind Simulator</string>
+    <string name="find_show_more">Show more</string>
+    <string name="find_variants">Nobody has that last name exactly, so these include other spellings of it.</string>
+    <string name="find_more_year">Showing %1$d of %2$d. Add a birth year or place to narrow it down.</string>
+    <string name="find_more_count">Showing %1$d of %2$d.</string>
+    <string name="seen_suggestions">From your Tree Apps</string>
 </resources>
