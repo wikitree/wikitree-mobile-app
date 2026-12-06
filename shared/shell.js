@@ -690,18 +690,29 @@
         if (BOARDS[view]) fitBoard(view);
         if (view === "xtree" && Math.min(screen.width, screen.height) < 600) fitXTree();
         if (view === "timeline" && Math.min(screen.width, screen.height) < 600) fitTimeline();
-        // Uses the screen, not PHONE_QUERY: at document start the page has no viewport yet.
-        if (view === "calendar" && Math.min(screen.width, screen.height) < 600) addCalendarMonth();
+        // Every screen size: iPads use WebKit too, so they hit the same Calendar bug as iPhones.
+        if (view === "calendar") addCalendarMonth();
     }
 
     // Family Calendar: with no month= in the link it works the month out with
-    // Date.parse("undefined 1"), which Safari/WebKit cannot read, so on iPhones the app stopped
-    // with "MONTHS[selectedMonth - 1]" and showed no dates; Chrome (Android) reads it as
-    // January, so it always opened on January. Name the current month in the link instead,
-    // before the app reads the link. This works around a Tree App bug (reported).
+    // Date.parse("undefined 1"), which Safari/WebKit cannot read, so on iPhones and iPads the app
+    // stopped with "MONTHS[selectedMonth - 1]" and showed no dates; Chrome (Android) reads it as
+    // January, so it always opened on January. A month name (Safari can't read "May 1" either)
+    // or a number outside 1-12 fails the same way. So the link always carries a month number
+    // from 1 to 12: a name becomes its number, anything else the current month. This runs
+    // before the app reads the link. It works around a Tree App bug (reported).
+    var CALENDAR_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
     function addCalendarMonth() {
-        if (/[#&]month=/.test(location.hash)) return;
-        history.replaceState(history.state, "", location.hash + "&month=" + (new Date().getMonth() + 1));
+        var m = /([#&])month=([^&]*)/.exec(location.hash);
+        var given = "";
+        try { given = m ? decodeURIComponent(m[2]).trim() : ""; } catch (e) {}
+        var n = /^\d+$/.test(given) ? parseInt(given, 10) : CALENDAR_MONTHS.indexOf(given.slice(0, 3).toLowerCase()) + 1;
+        if (m && String(n) === given && n >= 1 && n <= 12) return;
+        if (!(n >= 1 && n <= 12)) n = new Date().getMonth() + 1;
+        var hash = m
+            ? location.hash.slice(0, m.index) + m[1] + "month=" + n + location.hash.slice(m.index + m[0].length)
+            : location.hash + "&month=" + n;
+        history.replaceState(history.state, "", hash);
     }
 
     // Compact Couple Ancestors on phones: tree.css makes #view-container 1000px tall, so on a
@@ -871,8 +882,9 @@
     // In Modern Calendar mode FullCalendar sizes the month at 1.35 times as wide as tall, so on a
     // phone the weeks scrolled inside a 176px box; they now take their natural height.
     // The calendar adds its picker to both of the page's <main>s but removes only one on leaving,
-    // so copies piled up at the end of the page and in other apps. Only the one in the inner
-    // <main>, which comes first and is the one the app listens to, is kept.
+    // so copies piled up at the end of the page and in other apps, on iPads as well as phones.
+    // Only the one in the inner <main>, which comes first and is the one the app listens to, is
+    // kept.
     CSS +=
         " @media (max-width: 599px), (max-height: 599px) {" +
         " html[data-wt-view=calendar] #watchCalendar .content { width: auto !important; margin: 0 !important; padding: 0 12px 12px !important; }" +
@@ -885,8 +897,9 @@
         " html[data-wt-view=calendar] #ancCalendar .fc-day-grid .fc-row { min-height: 72px; }" +
         " html[data-wt-view=calendar] #ancCalendar .fc-toolbar .fc-button { padding: 0 .5em; }" +
         " html[data-wt-view=calendar] #ancCalendar .fc-toolbar h2 { font-size: 1.2em; }" +
-        " html:not([data-wt-view=calendar]) main > #view-options:has(> #display-mode), main#main > #view-options:has(> #display-mode) { display: none !important; }" +
-        " }";
+        " }" +
+        // At every screen size: on iPads the extra pickers stacked up below the calendar too.
+        " html:not([data-wt-view=calendar]) main > #view-options:has(> #display-mode), main#main > #view-options:has(> #display-mode) { display: none !important; }";
 
     // Family Group View on phones: the Date Format / Date Status / WikiTree IDs box took the top
     // 150px of the screen, so it is hidden with the other controls (see CONTROLS). The family

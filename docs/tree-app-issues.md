@@ -31,20 +31,29 @@ any shell workaround.
   Young-32264. Shell workaround: none.
 
 ### Family Calendar: no dates on iPhone/Safari, always January elsewhere
-- **Symptom:** with no `month=` in the link, the calendar shows no dates on iPhone, and opens on
-  January (not the current month) in Chrome, Android included.
+- **Symptom:** with no `month=` in the link, the calendar shows no dates on iPhone and iPad, and
+  opens on January (not the current month) in Chrome, Android included. A month name in the
+  link (`month=May`) fails the same way in Safari, and `month=13` fails everywhere.
 - **Error:** fails at `MONTHS[selectedMonth - 1]`.
 - **Source:** `views/familyCalendar/familyCalendar.js` works out the month with
   `Date.parse("undefined 1")`, which Chrome reads as January but Safari/WebKit cannot parse.
-- **Fix:** default to `new Date().getMonth() + 1`.
-- **Seen:** iPhone shell; January on the Android shell, 2026-11-14. Shell workaround:
-  `addCalendarMonth()` in `shared/shell.js` adds the current month to the link on phones.
+- **Fix:** default to `new Date().getMonth() + 1`, and fall back to it when the month is not 1-12.
+- **Seen:** iPhone shell; January on the Android shell, 2026-11-14; iPad (TestFlight, a tester),
+  2026-12-04. Shell workaround: `addCalendarMonth()` in `shared/shell.js` puts a month number
+  from 1 to 12 in the link on every screen size (it was phones only, so iPads still crashed).
 
 ### Family Calendar: its pickers pile up in other apps
 - **Symptom:** it adds its Display Mode/month picker to both of the page's `<main>` elements but
-  removes only one when leaving, so copies pile up in the next apps.
-- **Source:** `views/familyCalendar/familyCalendar.js`.
-- **Seen:** iPhone shell. Shell workaround: in `shared/shell.js`.
+  removes only one when leaving, so copies pile up in the next apps. On the site you see two
+  pickers: one above the calendar and one below it.
+- **Source:** `views/familyCalendar/familyCalendar.js` does `$("main").append(...)`, and
+  `index.html` has a `<main>` (the info panel) inside `<main id="main">`, so it lands in both.
+  `$("#view-options").remove()` in `close()`/`init()` removes only the first, since jQuery's
+  `#id` lookup returns one element. `$("#display-mode")` also only reaches the first select.
+- **Fix:** add it once, e.g. `$("#view-container").before(...)`, and remove with
+  `$('[id="view-options"]').remove()` to clear any copies.
+- **Seen:** iPhone and iPad shells (four copies below the calendar on an iPad Simulator, 2026-12-05).
+  Shell workaround: CSS in `shared/shell.js` hides every copy but the first, at all screen sizes.
 
 ### WT+ Maps: map blank in iOS apps
 - **Symptom:** plus.wikitree.com offers only TLS 1.2 without forward secrecy, which iOS App
