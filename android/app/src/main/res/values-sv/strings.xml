@@ -10,6 +10,7 @@
     <string name="menu_login">Logga in på WikiTree</string>
     <string name="menu_logout">Logga ut från WikiTree</string>
     <string name="menu_reload">Läs in igen</string>
+    <string name="menu_privacy">Integritetspolicy</string>
     <string name="menu_profile">Öppna profilen</string>
     <string name="menu_browser">Öppna sidan i webbläsaren</string>
     <string name="menu_show_bars">Visa WikiTree-sidans fält</string>

@@ -328,6 +328,13 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         webView.evaluateJavaScript("window.__wtShellSetBars && __wtShellSetBars(\(showBars))")
     }
 
+    /// WikiTree's privacy policy, which covers the app; the app stores link to the same page.
+    static let privacyPolicy = URL(string: "https://www.wikitree.com/wiki/Help:Privacy_Policy")!
+
+    func openPrivacyPolicy() {
+        sheet = SheetURL(url: Self.privacyPolicy)
+    }
+
     func openProfile(listen: Bool = false) {
         if let url = URL(string: "https://www.wikitree.com/wiki/" + Self.encode(personId)) {
             sheet = SheetURL(url: url, listen: listen)

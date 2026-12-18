@@ -236,6 +236,7 @@ struct ContentView: View {
                         }
                     ))
                 }
+                Button("Privacy policy") { shell.openPrivacyPolicy() }
                 // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
                 Divider()
                 AppVersion.label

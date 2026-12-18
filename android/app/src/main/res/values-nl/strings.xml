@@ -10,6 +10,7 @@
     <string name="menu_login">Inloggen bij WikiTree</string>
     <string name="menu_logout">Uitloggen bij WikiTree</string>
     <string name="menu_reload">Opnieuw laden</string>
+    <string name="menu_privacy">Privacybeleid</string>
     <string name="menu_profile">Profiel openen</string>
     <string name="menu_browser">Deze pagina openen in de browser</string>
     <string name="menu_show_bars">WikiTree-paginabalken tonen</string>

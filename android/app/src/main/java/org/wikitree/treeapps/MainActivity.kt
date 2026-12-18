@@ -972,6 +972,7 @@ class MainActivity : Activity() {
             m.add(0, 6, 5, R.string.menu_auto_landscape).setCheckable(true)
                 .setChecked(prefs.getBoolean(KEY_AUTO_ROTATE, true))
         }
+        m.add(0, 13, 6, R.string.menu_privacy)
         // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
         m.add(0, 12, 6, appVersion(this)).isEnabled = false
         menu.setOnMenuItemClickListener {
@@ -1001,6 +1002,7 @@ class MainActivity : Activity() {
                 7 -> shareChart()
                 10 -> printChart()
                 8 -> showPeople()
+                13 -> openInSheet(Uri.parse(PRIVACY_POLICY_URL))
                 9 -> showHome()
                 6 -> {
                     prefs.edit().putBoolean(KEY_AUTO_ROTATE, !prefs.getBoolean(KEY_AUTO_ROTATE, true)).apply()
@@ -1122,6 +1124,9 @@ class MainActivity : Activity() {
 
     }
 }
+
+/** WikiTree's privacy policy, which covers the app; the app stores link to the same page. */
+internal const val PRIVACY_POLICY_URL = "https://www.wikitree.com/wiki/Help:Privacy_Policy"
 
 /** "Version 1.0 (583420)": the version and build number the store upload workflow gave this build, for the ⋮ menu and the login screen, so testers can say which build they have. */
 internal fun appVersion(context: Context): String = try {

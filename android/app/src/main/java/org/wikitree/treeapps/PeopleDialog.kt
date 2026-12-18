@@ -326,13 +326,28 @@ class PeopleDialog(
             // Not wider than a phone, so it still reads as a button on a tablet.
             width = minOf(activity.resources.displayMetrics.widthPixels - dp(48), dp(420))
         })
-        // The version and build number in small print at the bottom, so testers who can't log in
-        // can still say which build they have.
-        val version = TextView(activity).apply {
-            text = appVersion(activity)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(activity.getColor(R.color.text_secondary))
-            setPadding(dp(8), dp(8), dp(8), dp(12))
+        // The privacy policy (app store rules want it reachable in the app), then the version and
+        // build number in small print at the bottom, so testers who can't log in can still say
+        // which build they have.
+        val version = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(TextView(activity).apply {
+                text = activity.getString(R.string.menu_privacy)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextColor(activity.getColor(R.color.text_secondary))
+                paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                setPadding(dp(12), dp(10), dp(12), dp(6))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { WikiTreeSheet(activity).show(Uri.parse(PRIVACY_POLICY_URL)) }
+            })
+            addView(TextView(activity).apply {
+                text = appVersion(activity)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextColor(activity.getColor(R.color.text_secondary))
+                setPadding(dp(8), dp(2), dp(8), dp(12))
+            })
         }
         return android.widget.FrameLayout(activity).apply {
             setBackgroundColor(activity.getColor(R.color.wt_tan))

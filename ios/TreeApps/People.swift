@@ -708,13 +708,19 @@ struct PeopleView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // The version and build number in small print at the bottom, so testers who can't log in
-        // can still say which build they have.
+        // The privacy policy (app store rules want it reachable in the app), then the version and
+        // build number in small print at the bottom, so testers who can't log in can still say
+        // which build they have.
         .overlay(alignment: .bottom) {
-            AppVersion.label
-                .font(.caption2)
-                .foregroundColor(.secondary)
-                .padding(.bottom, 8)
+            VStack(spacing: 6) {
+                Button("Privacy policy") { profile = ShellModel.SheetURL(url: ShellModel.privacyPolicy) }
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                AppVersion.label
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.bottom, 8)
         }
         .background(Color(.systemGroupedBackground))
     }

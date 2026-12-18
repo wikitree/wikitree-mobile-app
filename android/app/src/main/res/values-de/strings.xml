@@ -10,6 +10,7 @@
     <string name="menu_login">Bei WikiTree anmelden</string>
     <string name="menu_logout">Von WikiTree abmelden</string>
     <string name="menu_reload">Neu laden</string>
+    <string name="menu_privacy">Datenschutzerklärung</string>
     <string name="menu_profile">Profil öffnen</string>
     <string name="menu_browser">Diese Seite im Browser öffnen</string>
     <string name="menu_show_bars">WikiTree-Seitenleisten einblenden</string>

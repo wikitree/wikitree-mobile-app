@@ -11,6 +11,7 @@
     <string name="menu_login">Log in to WikiTree</string>
     <string name="menu_logout">Log out of WikiTree</string>
     <string name="menu_reload">Reload</string>
+    <string name="menu_privacy">Privacy policy</string>
     <string name="menu_profile">Open profile</string>
     <string name="menu_browser">Open this page in browser</string>
     <string name="menu_show_bars">Show WikiTree page bars</string>
