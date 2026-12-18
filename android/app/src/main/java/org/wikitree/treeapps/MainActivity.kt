@@ -1125,8 +1125,8 @@ class MainActivity : Activity() {
     }
 }
 
-/** WikiTree's privacy policy, which covers the app; the app stores link to the same page. */
-internal const val PRIVACY_POLICY_URL = "https://www.wikitree.com/wiki/Help:Privacy_Policy"
+/** The app's privacy policy (it links on to WikiTree's); the app stores link to the same page. */
+internal const val PRIVACY_POLICY_URL = "https://www.wikitree.com/wiki/Space:WikiTree_Tree_Apps_Privacy_Policy"
 
 /** "Version 1.0 (583420)": the version and build number the store upload workflow gave this build, for the ⋮ menu and the login screen, so testers can say which build they have. */
 internal fun appVersion(context: Context): String = try {
