@@ -14,6 +14,7 @@
 		A10000000000000000000004 /* shell.js in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* shell.js */; };
 		A10000000000000000000005 /* views.json in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* views.json */; };
 		A1000000000000000000000E /* genie.js in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000E /* genie.js */; };
+		A1000000000000000000000F /* pages.js in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000F /* pages.js */; };
 		A100000000000000000000A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000A1 /* Assets.xcassets */; };
 		A10000000000000000000007 /* Watchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* Watchlist.swift */; };
 		A1000000000000000000000D /* VoiceSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000D /* VoiceSearch.swift */; };
@@ -36,6 +37,7 @@
 		A20000000000000000000004 /* shell.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = shell.js; sourceTree = "<group>"; };
 		A20000000000000000000005 /* views.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = views.json; sourceTree = "<group>"; };
 		A2000000000000000000000E /* genie.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = genie.js; sourceTree = "<group>"; };
+		A2000000000000000000000F /* pages.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = pages.js; sourceTree = "<group>"; };
 		A200000000000000000000A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000000000000000000007 /* Watchlist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watchlist.swift; sourceTree = "<group>"; };
 		A2000000000000000000000D /* VoiceSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSearch.swift; sourceTree = "<group>"; };
@@ -122,6 +124,7 @@
 				A20000000000000000000004 /* shell.js */,
 				A20000000000000000000005 /* views.json */,
 				A2000000000000000000000E /* genie.js */,
+				A2000000000000000000000F /* pages.js */,
 			);
 			name = shared;
 			path = ../shared;
@@ -236,6 +239,7 @@
 				A10000000000000000000004 /* shell.js in Resources */,
 				A10000000000000000000005 /* views.json in Resources */,
 				A1000000000000000000000E /* genie.js in Resources */,
+				A1000000000000000000000F /* pages.js in Resources */,
 				A100000000000000000000A1 /* Assets.xcassets in Resources */,
 				A1000000000000000000000B /* Localizable.xcstrings in Resources */,
 			);

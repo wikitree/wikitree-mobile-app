@@ -22,6 +22,8 @@ import android.widget.ProgressBar
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
 /**
@@ -43,6 +45,7 @@ import org.json.JSONObject
 class WikiTreeSheet(private val activity: Activity) {
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
+    private val pagesJs by lazy { activity.assets.open("pages.js").bufferedReader().use { it.readText() } }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun show(uri: Uri, listen: Boolean = false, genie: String? = null, genieHelp: String? = null, onClose: () -> Unit = {}) {
@@ -144,6 +147,10 @@ class WikiTreeSheet(private val activity: Activity) {
 
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        // The app's own phone layout for the site's pages (G2G's lists), with or without WBE.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, pagesJs, setOf(Wbe.ORIGIN))
+        }
         addWbe()
         // "Ask Genie" on the start screen: Genie opens (and is asked) when a page is up, and again on
         // the next page if that one went away first (a redirect, a reload), for the first minute.

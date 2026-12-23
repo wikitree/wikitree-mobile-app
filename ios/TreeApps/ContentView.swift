@@ -488,6 +488,7 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         Wbe.shared.configure(config)
+        Self.addPageLayout(config.userContentController)
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
         #if DEBUG
@@ -528,11 +529,21 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
         ]
     }
 
+    /// The app's own phone layout for the site's pages (G2G's lists; shared/pages.js), with or
+    /// without WBE.
+    private static func addPageLayout(_ controller: WKUserContentController) {
+        guard let url = Bundle.main.url(forResource: "pages", withExtension: "js"),
+              let js = try? String(contentsOf: url, encoding: .utf8) else { return }
+        controller.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+
     /// Turns WBE on or off for this and later pages, and reloads this one.
     func setWbe(on: Bool) {
         Wbe.shared.isEnabled = on
         let controller = webView.configuration.userContentController
+        // Either way the page's scripts are all taken off first, the app's own layout with them.
         if on { Wbe.shared.attach(controller) } else { Wbe.shared.detach(controller) }
+        Self.addPageLayout(controller)
         wbeOn = on
         wbeRunning = []
         webView.reload()
