@@ -26,6 +26,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.PopupMenu
 import android.widget.TextView
 
 /**
@@ -60,6 +61,10 @@ class PeopleDialog(
         val apps: List<Pair<String, String>>,
         val onApp: (String) -> Unit,
         val onBack: () -> Unit,
+        /** The Tree App still loaded underneath (after "Home"), for "Back to …"; null if none. */
+        val backTo: String? = null,
+        /** "Log out of WikiTree" in the start screen's ⋮ menu. */
+        val onLogOut: () -> Unit = {},
         /** Ask Android for leave to post notifications; calls back with whether it was given. */
         val askToNotify: ((Boolean) -> Unit) -> Unit = { it(true) },
     )
@@ -86,6 +91,8 @@ class PeopleDialog(
     /** Start screen: everything below the title bar, and the login screen shown in its place when logged out. */
     private lateinit var content: View
     private var gate: View? = null
+    /** Start screen: the ⋮ menu button, shown only when logged in. */
+    private var startMenu: View? = null
 
     /** Name search: the people found, a line saying how it went, and a counter to drop late answers. */
     private var matches: List<Person> = emptyList()
@@ -153,6 +160,10 @@ class PeopleDialog(
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
         (bar.getChildAt(0) as TextView).gravity = Gravity.CENTER_VERTICAL
         if (start == null) bar.addView(barButton(activity.getString(R.string.done)) { dialog.dismiss() })
+        else startMenu = barButton("⋮") { showStartMenu(it, start) }.apply {
+            contentDescription = activity.getString(R.string.menu)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        }.also { bar.addView(it) }
         root.addView(bar)
 
         // Find someone: a WikiTree ID opens straight away, anything else is searched for by name.
@@ -279,11 +290,13 @@ class PeopleDialog(
         // the new one is already listening by the time this dismissal arrives.
         dialog.setOnDismissListener {
             if (store.onChange === onChange) store.onChange = null
+            finisher?.stopFinishing()
             onClosed()
         }
         // Back on the start screen leaves the app; nothing has been loaded yet.
         if (start != null) dialog.setOnCancelListener { start.onBack() }
         refresh()
+        finishLogin()
         dialog.setContentView(root)
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         dialog.show()
@@ -321,7 +334,8 @@ class PeopleDialog(
             }
             isClickable = true
             isFocusable = true
-            setOnClickListener { WikiTreeLogin(activity) { refresh() }.show() }
+            // (a login during a logout would lose its cookies to it; that takes a second at most)
+            setOnClickListener { if (!store.loggingOut) WikiTreeLogin(activity) { refresh(); finishLogin() }.show() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             // Not wider than a phone, so it still reads as a button on a tablet.
             width = minOf(activity.resources.displayMetrics.widthPixels - dp(48), dp(420))
@@ -643,7 +657,28 @@ class PeopleDialog(
         }
     }
 
+    private var finishingLogin = false
+    private var finisher: WikiTreeLogin? = null
+
+    /**
+     * Logged in to the site but not the Tree Apps (a login that stopped halfway): finish that
+     * unseen, without asking again. The start screen's login button stays meanwhile, for someone
+     * who is not logged in at all.
+     */
+    private fun finishLogin() {
+        if (gate == null || finishingLogin || !store.halfLoggedIn()) return
+        finishingLogin = true
+        val login = WikiTreeLogin(activity) {}
+        finisher = login
+        login.finishApps { ok ->
+            finishingLogin = false
+            if (ok && dialog.isShowing) refresh()
+        }
+    }
+
     private fun refresh() {
+        // A login being finished unseen must not log the member in again.
+        if (store.loggingOut) finisher?.stopFinishing()
         val saved = store.saved()
         val savedIds = saved.map { it.id.lowercase() }.toSet()
         // A saved person is already listed under Saved, so they are not repeated under Recent.
@@ -653,6 +688,7 @@ class PeopleDialog(
         gate?.let { g ->
             val out = me == null
             g.visibility = if (out) View.VISIBLE else View.GONE
+            startMenu?.visibility = if (out) View.GONE else View.VISIBLE
             content.visibility = if (out) View.GONE else View.VISIBLE
             if (out) activity.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(g.windowToken, 0)
         }
@@ -901,9 +937,24 @@ class PeopleDialog(
         WikiTreeSheet(activity).show(Uri.parse(profileLink(id)), listen)
     }
 
-    private fun barButton(text: String, onClick: () -> Unit) = Button(activity, null, 0, R.style.BarButton).apply {
+    private fun barButton(text: String, onClick: (View) -> Unit) = Button(activity, null, 0, R.style.BarButton).apply {
         this.text = text
-        setOnClickListener { onClick() }
+        setOnClickListener { onClick(it) }
+    }
+
+    /** The start screen's own ⋮ menu: back to the Tree App left underneath, and log out. */
+    private fun showStartMenu(anchor: View, start: Start) {
+        val menu = PopupMenu(activity, anchor)
+        start.backTo?.let { menu.menu.add(0, 1, 0, activity.getString(R.string.back_to, it)) }
+        menu.menu.add(0, 2, 1, R.string.menu_logout)
+        menu.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> start.onBack()
+                2 -> start.onLogOut()
+            }
+            true
+        }
+        menu.show()
     }
 
     private fun actionButton(text: String, onClick: () -> Unit) = Button(activity).apply {

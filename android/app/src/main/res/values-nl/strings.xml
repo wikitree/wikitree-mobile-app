@@ -9,6 +9,7 @@
     <string name="menu">Meer</string>
     <string name="menu_login">Inloggen bij WikiTree</string>
     <string name="menu_logout">Uitloggen bij WikiTree</string>
+    <string name="back_to">Terug naar %1$s</string>
     <string name="menu_reload">Opnieuw laden</string>
     <string name="menu_privacy">Privacybeleid</string>
     <string name="menu_profile">Profiel openen</string>

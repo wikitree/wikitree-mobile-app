@@ -9,6 +9,7 @@
     <string name="menu">Mehr</string>
     <string name="menu_login">Bei WikiTree anmelden</string>
     <string name="menu_logout">Von WikiTree abmelden</string>
+    <string name="back_to">Zurück zu %1$s</string>
     <string name="menu_reload">Neu laden</string>
     <string name="menu_privacy">Datenschutzerklärung</string>
     <string name="menu_profile">Profil öffnen</string>

@@ -10,6 +10,7 @@
     <string name="menu">More</string>
     <string name="menu_login">Log in to WikiTree</string>
     <string name="menu_logout">Log out of WikiTree</string>
+    <string name="back_to">Back to %1$s</string>
     <string name="menu_reload">Reload</string>
     <string name="menu_privacy">Privacy policy</string>
     <string name="menu_profile">Open profile</string>

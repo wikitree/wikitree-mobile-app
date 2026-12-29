@@ -87,11 +87,11 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         let config = WKWebViewConfiguration()
         if let url = Bundle.main.url(forResource: "shell", withExtension: "js"),
            let js = try? String(contentsOf: url, encoding: .utf8) {
-            config.userContentController.addUserScript(
-                WKUserScript(source: Self.shellText() + js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            shellScript = Self.shellText() + js
         }
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
+        addScripts()
 
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -112,10 +112,47 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         // WikiTree's own login page to someone who is not logged in.
     }
 
+    private var shellScript = ""
+    private static let forgetSavedKey = "forgetSavedBefore"
+
+    /// shell.js, and after a logout the time up to which it must forget the Tree Apps' saved data
+    /// (see "Saved data" there), for every page from the next one on.
+    private func addScripts() {
+        var source = shellScript
+        let before = UserDefaults.standard.integer(forKey: Self.forgetSavedKey)
+        if before > 0 { source = "window.__wtShellForgetBefore = \(before);\n" + source }
+        let content = webView.configuration.userContentController
+        content.removeAllUserScripts()
+        content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+
+    /// Have the Tree Apps page forget what it has saved up to now. Kept until the page says it is
+    /// done (see `refreshState`), as no page may be open, or the app may be closed before one is.
+    private func forgetSaved() {
+        UserDefaults.standard.set(Int(Date().timeIntervalSince1970 * 1000), forKey: Self.forgetSavedKey)
+        addScripts()
+    }
+
+    /// The page underneath was loaded while logged out, so it is loaded afresh before it is shown.
+    private var stale = false
+
+    /// Load `url` in full, even when only the part after # differs from the page that is open
+    /// (the web view would then just move within the page).
+    private func loadAfresh(_ url: URL) {
+        stale = false
+        func page(_ url: URL?) -> String? { url?.absoluteString.components(separatedBy: "#").first }
+        if !failed, webView.url != nil, page(webView.url) == page(url) {
+            pendingHash = url.fragment.map { "#" + $0 }
+            webView.reload()
+        } else {
+            load(url)
+        }
+    }
+
     /// Leave the start screen for the last person and app.
     func start() {
         started = true
-        load(startURL())
+        loadAfresh(startURL())
     }
 
     /// "Home" in the menu: back to the start screen, leaving the Tree App as it is underneath.
@@ -123,9 +160,15 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         started = false
     }
 
+    /// A Tree App is loaded underneath the start screen (it was left with "Home").
+    var hasTreeApp: Bool {
+        guard let url = webView.url else { return false }
+        return Self.isTreeApps(url)
+    }
+
     /// "Continue" on the start screen: back to the Tree App if it is loaded, else load it.
     func resume() {
-        if let url = webView.url, Self.isTreeApps(url) { started = true } else { start() }
+        if let url = webView.url, Self.isTreeApps(url), !stale { started = true } else { start() }
     }
 
     /// shell.js's own few words, in the phone's language, as window.__wtShellText (keys as in
@@ -168,11 +211,11 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         started = true
         let v = view.isEmpty ? defaultView : view
         let hash = "#name=\(Self.encode(id))&view=\(Self.encode(v))"
-        if !failed, let url = webView.url, Self.isTreeApps(url) {
+        if !failed, !stale, let url = webView.url, Self.isTreeApps(url) {
             // The Tree Apps page listens for hash changes and redraws without a reload.
             webView.evaluateJavaScript("location.hash = \(Self.quote(hash))")
         } else if let url = URL(string: Self.appsURL + Self.encode(id) + hash) {
-            load(url)
+            loadAfresh(url)
         }
     }
 
@@ -273,23 +316,43 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     /// "Log out of WikiTree": the Tree Apps logout (which also forgets saved data), then the
     /// WikiTree cookies go, so the site is logged out too; then the page loads afresh.
     func logOut() {
+        guard !people.loggingOut else { return }
+        people.beginLogOut()
+        forgetSaved()
+        // Just after launch, from the start screen, there is no page to log out in.
+        guard webView.url != nil else { return deleteCookies() }
+        var answered = false
         webView.evaluateJavaScript("window.__wtShellLogout && __wtShellLogout()") { [weak self] _, _ in
+            guard !answered else { return }
+            answered = true
             // Give the Tree Apps' own logout call a moment before its cookies go.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                let store = WKWebsiteDataStore.default().httpCookieStore
-                store.getAllCookies { cookies in
-                    let ours = cookies.filter { $0.domain.hasSuffix("wikitree.com") }
-                    let group = DispatchGroup()
-                    for cookie in ours {
-                        group.enter()
-                        store.delete(cookie) { group.leave() }
-                    }
-                    group.notify(queue: .main) {
-                        guard let self else { return }
-                        self.people.findMe()
-                        self.load(self.startURL())
-                    }
-                }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.deleteCookies() }
+        }
+        // A page that is stuck never answers: the cookies go anyway.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard !answered else { return }
+            answered = true
+            self?.deleteCookies()
+        }
+    }
+
+    private func deleteCookies() {
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        store.getAllCookies { cookies in
+            let ours = cookies.filter { $0.domain.hasSuffix("wikitree.com") }
+            let group = DispatchGroup()
+            for cookie in ours {
+                group.enter()
+                store.delete(cookie) { group.leave() }
+            }
+            group.notify(queue: .main) { [weak self] in
+                guard let self else { return }
+                self.people.endLogOut()
+                guard self.webView.url != nil else { return }
+                // Again, for anything the page saved while it was logging out.
+                self.forgetSaved()
+                self.loadAfresh(self.startURL())
+                self.stale = true
             }
         }
     }
@@ -366,6 +429,12 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             if let id = json["id"] as? String, !id.isEmpty { self.personId = id }
             if let view = json["view"] as? String, !view.isEmpty { self.viewKey = view }
             self.loggedIn = json["loggedIn"] as? Bool ?? false
+            if self.loggedIn, !self.loading { self.stale = false }
+            let before = UserDefaults.standard.integer(forKey: Self.forgetSavedKey)
+            if before > 0, json["forgot"] as? Int == before {
+                UserDefaults.standard.removeObject(forKey: Self.forgetSavedKey)
+                self.addScripts()
+            }
             self.hasControls = json["hasControls"] as? Bool ?? false
             if let list = json["views"] as? [[String]], !list.isEmpty {
                 self.apps = list.compactMap { $0.count == 2 ? TreeApp(key: $0[0], title: $0[1]) : nil }
