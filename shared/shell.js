@@ -1766,6 +1766,7 @@
             loggedIn: /Logged into Apps/i.test(loginText),
             hasControls: hasControls(),
             loginText: loginText,
+            forgot: savedForgot,
         });
     };
 
@@ -1785,6 +1786,8 @@
 
     window.__wtShellLogout = function () {
         var a = document.querySelector(".apiLogout");
+        // The app loads the page again next; an answer that arrives before then is not kept.
+        savingOff = true;
         window.__wtShellClearSaved();
         if (a) a.click();
     };
@@ -1827,6 +1830,30 @@
         return savedRequest("readwrite", function (store) { return store.clear(); }).catch(function () {});
     };
     window.__wtShellClearSaved = savedClear;
+    // Logging out in the app itself may find no Tree Apps page open to forget the saved data. The
+    // app then sets window.__wtShellForgetBefore (a time) before the next page starts: answers
+    // saved up to then are never used, and are deleted here. Newer ones, saved after another
+    // login, stay. savedForgot tells the app, in __wtShellState, that the deleting is done.
+    var savedForgot = 0;
+    var savingOff = false;
+    var forgetBefore = function () { return Number(window.__wtShellForgetBefore) || 0; };
+    var savedForget = function () {
+        var before = forgetBefore();
+        if (!before) return;
+        savedStore("readwrite").then(function (store) {
+            return new Promise(function (resolve, reject) {
+                var tx = store.transaction;
+                tx.oncomplete = resolve;
+                tx.onerror = tx.onabort = function () { reject(tx.error); };
+                store.openCursor().onsuccess = function (e) {
+                    var c = e.target.result;
+                    if (!c) return;
+                    if (!c.value || !(c.value.t > before)) c.delete();
+                    c.continue();
+                };
+            });
+        }).then(function () { savedForgot = before; }).catch(function () {});
+    };
     // Forget answers older than a day, so the phone's storage does not fill up.
     var savedPrune = function () {
         savedStore("readwrite").then(function (store) {
@@ -1972,7 +1999,7 @@
                 return realFetch.apply(self, args).then(function (res) {
                     if (res.ok) {
                         res.clone().text().then(function (text) {
-                            if (!worthSaving(text)) return;
+                            if (savingOff || !worthSaving(text)) return;
                             return savedRequest("readwrite", function (store) {
                                 return store.put({ t: Date.now(), body: text }, key);
                             });
@@ -1982,11 +2009,13 @@
                 });
             };
             return savedRequest("readonly", function (store) { return store.get(key); }).then(function (hit) {
-                if (!hit || Date.now() - hit.t > SAVE_MAX_AGE) return live();
+                if (!hit || Date.now() - hit.t > SAVE_MAX_AGE || hit.t <= forgetBefore()) return live();
                 showSavedNote(hit.t);
                 return new Response(hit.body, { status: 200, headers: { "Content-Type": "application/json" } });
             }, live);
         };
+        // (a moment later, as the app may set the time just after this script has run)
+        setTimeout(savedForget, 0);
         setTimeout(savedPrune, 5000);
         // The page's own login form and logout link, for when the site bars are shown.
         document.addEventListener("submit", function (e) {

@@ -79,6 +79,9 @@ final class PeopleStore: ObservableObject {
     @Published private(set) var me: Person?
     /// Whether `findMe` has looked yet: until then, nobody logged in means "not known yet".
     @Published private(set) var meChecked = false
+    /// Counts the times `findMe` found a session with the site but no sign of whose it is. That is
+    /// a login that stopped halfway (see `WikiTreeLogin.finishApps`), or nobody logged in at all.
+    @Published private(set) var halfLogins = 0
 
     private let defaults = UserDefaults.standard
     private var looking = Set<String>()
@@ -100,6 +103,8 @@ final class PeopleStore: ObservableObject {
     /// the login can still be finishing then, and the cookie with the member's ID arrives a few
     /// seconds later; with a site session already there, keep looking for it for up to 20 seconds.
     func findMe(afterLogin: Bool = false) {
+        guard !loggingOut else { return }
+        let run = logOuts
         Task { @MainActor in
             var cookies: [HTTPCookie] = []
             var site = false
@@ -115,15 +120,32 @@ final class PeopleStore: ObservableObject {
                 if !waiting || attempt == (afterLogin ? 19 : 4) { break }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
+            // (logged out meanwhile: what was found no longer counts)
+            guard run == logOuts else { return }
             meChecked = true
             guard id.range(of: #"^\S+-\d+$"#, options: .regularExpression) != nil else {
                 me = nil
+                if site { halfLogins += 1 }
                 return
             }
             if me?.isSame(id) != true { me = Person(id: id, name: cachedName(id), dates: cachedDates(id)) }
             lookUp(id)
         }
     }
+
+    /// A logout is under way: until the cookies are gone, nobody is looked for or logged in.
+    @Published private(set) var loggingOut = false
+    private var logOuts = 0
+
+    /// The start screen turns to its login button at once, not when the cookies have gone.
+    func beginLogOut() {
+        logOuts += 1
+        loggingOut = true
+        me = nil
+        meChecked = true
+    }
+
+    func endLogOut() { loggingOut = false }
 
     /// Note that `id` was shown in Tree App `view`.
     func visit(_ id: String, view: String) {
@@ -372,6 +394,10 @@ struct PeopleView: View {
     struct Start {
         let apps: [(key: String, title: String)]
         let onApp: (String) -> Void
+        /// The Tree App still loaded underneath (after "Home"), for "Back to …"; nil if none.
+        var backTo: String? = nil
+        var onBack: () -> Void = {}
+        var onLogOut: () -> Void = {}
     }
 
     @ObservedObject var store: PeopleStore
@@ -413,6 +439,8 @@ struct PeopleView: View {
     /// A profile on www.wikitree.com, shown in a sheet with the member's WikiTree login.
     @State private var profile: ShellModel.SheetURL?
     @State private var loggingIn = false
+    /// Finishes a login that stopped halfway, unseen, while the start screen offers to log in.
+    @StateObject private var finisher = WikiTreeLogin()
     // Which start-screen sections are open. Anniversaries start folded: few people want them every time.
     @AppStorage("openMe") private var openMe = true
     @AppStorage("openBorn") private var openBorn = false
@@ -619,6 +647,15 @@ struct PeopleView: View {
             .toolbar {
                 if start == nil {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                } else if let start, !loggedOut, store.me != nil {
+                    // The start screen's own ⋮ menu: back to the chart left underneath, and log out.
+                    if #available(iOS 26.0, *) {
+                        // Plain white dots on the green bar, without iOS 26's pale glass circle.
+                        ToolbarItem(placement: .primaryAction) { startMenu(start) }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .primaryAction) { startMenu(start) }
+                    }
                 }
             }
         }
@@ -682,7 +719,29 @@ struct PeopleView: View {
             if start != nil, watchlist.isStale { watchlist.refresh(quiet: true) }
             if start != nil { store.findMe() }
         }
-        .onDisappear { voice.stop() }
+        .onDisappear {
+            voice.stop()
+            finisher.cancel()
+        }
+        .onChange(of: store.loggingOut) { if $0 { finisher.cancel() } }
+    }
+
+    private func startMenu(_ start: Start) -> some View {
+        Menu {
+            if let title = start.backTo {
+                Button(action: start.onBack) {
+                    Label(String(localized: "Back to \(title)"), systemImage: "chart.pie")
+                }
+            }
+            Button("Log out of WikiTree", action: start.onLogOut)
+        } label: {
+            Image(systemName: "ellipsis")
+                .rotationEffect(.degrees(90))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
     }
 
     /// Start screen, logged out: the Tree Apps need a WikiTree login, so there is nothing to show
@@ -702,6 +761,8 @@ struct PeopleView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(wtButton)
+                // A login now would lose its cookies to the logout (a second at most).
+                .disabled(store.loggingOut)
             } else {
                 ProgressView()
             }
@@ -723,6 +784,15 @@ struct PeopleView: View {
             .padding(.bottom, 8)
         }
         .background(Color(.systemGroupedBackground))
+        // Logged in to the site but not the Tree Apps: finish that without asking again. The
+        // button stays meanwhile, for someone who is not logged in at all.
+        .background(LoginWebHost(login: finisher).frame(width: 1, height: 1).allowsHitTesting(false))
+        .onReceive(store.$halfLogins) { count in
+            // (a few times at most, so that it can't go round and round)
+            guard (1...5).contains(count), !loggingIn, !finisher.busy, !store.loggingOut else { return }
+            finisher.finishApps { ok in if ok { store.findMe(afterLogin: true) } }
+        }
+        .onChange(of: loggingIn) { if $0 { finisher.cancel() } }
     }
 
     /// The People screen (no `start`) has nothing to fold: every section is always open there.
@@ -1175,7 +1245,9 @@ struct LoginView: View {
                 if let error = login.error {
                     Section { Text(error).foregroundStyle(.red) }
                 }
-                if login.busy, login.slow {
+                // (not once the site has taken the login: its page would only say so, and leaving
+                // now would stop the Tree Apps part)
+                if login.busy, login.slow, !login.onSite {
                     // WikiTree can be slow, and on some iPads the unseen login has stalled. Rather
                     // than leave a spinner with no way on, offer the WikiTree page itself.
                     Section {
@@ -1183,7 +1255,13 @@ struct LoginView: View {
                             .font(.callout)
                         Button("Log in on the WikiTree page") {
                             login.cancel()
-                            webPage = .init(url: URL(string: "https://www.wikitree.com/index.php?title=Special:Userlogin")!)
+                            // The site may have taken the login already and only be slow to say so;
+                            // then the app finishes it, and the page isn't needed.
+                            login.finishApps(within: 15) { ok in
+                                if ok { dismiss() } else {
+                                    webPage = .init(url: URL(string: "https://www.wikitree.com/index.php?title=Special:Userlogin")!)
+                                }
+                            }
                         }
                     }
                 }
@@ -1216,7 +1294,8 @@ struct LoginView: View {
         .background(LoginWebHost(login: login).frame(width: 1, height: 1).allowsHitTesting(false))
         .onDisappear { login.cancel() }
         .tint(wtAccent)
-        .sheet(item: $webPage, onDismiss: { dismiss() }) { PageSheet(url: $0.url) }
+        // WikiTree's page logs in to the site only, so the Tree Apps part follows when it closes.
+        .sheet(item: $webPage, onDismiss: { login.finishApps { _ in dismiss() } }) { PageSheet(url: $0.url) }
     }
 
     private func go() {
@@ -1236,6 +1315,8 @@ struct LoginView: View {
     @Published private(set) var error: String?
     /// The login has run for a while without an answer: the form offers the WikiTree page.
     @Published private(set) var slow = false
+    /// The site has taken the login; the Tree Apps part is under way.
+    @Published private(set) var onSite = false
     /// A view inside the login sheet (see `LoginWebHost`) that holds the unseen web view.
     weak var host: UIView?
 
@@ -1253,6 +1334,58 @@ struct LoginView: View {
         self.email = email
         self.password = password
         self.done = done
+        // WikiTree's own login page, filled in and sent as a person would; that also takes care
+        // of anything the site checks first (its firewall's challenge, a session cookie).
+        let web = open("https://www.wikitree.com/index.php?title=Special:Userlogin")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.web === web, self.busy else { return }
+            self.slow = true
+        }
+        // A login that hangs gives up after a minute. WikiTree can be slow (pages taking 25s or
+        // more), and it may have logged the member in even though its last page has not finished
+        // loading, so the cookies are checked before calling it a failure.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+            guard let self, self.web === web, self.busy else { return }
+            Task { @MainActor in
+                let inApps = await self.cookie("WikiTreeAPI_userName")
+                let inSite = await self.cookie("_UserName")
+                let ok = inApps || inSite || self.step >= 2
+                self.finish(ok, ok ? nil : String(localized: "WikiTree did not answer. Check the connection and try again."))
+            }
+        }
+    }
+
+    /// The Tree Apps part alone, for a member the site already has logged in: after WikiTree's own
+    /// login page, or when a login stopped halfway. The Tree Apps page asks the API who is logged
+    /// in to the site and finishes by itself, with no password. `done` gets false, and no error is
+    /// shown, when nobody is logged in to the site.
+    func finishApps(within seconds: Int = 45, done: @escaping (Bool) -> Void) {
+        guard !busy else { return done(false) }
+        busy = true
+        slow = false
+        error = nil
+        self.done = done
+        let web = open("https://www.wikitree.com/apps/")
+        onSite = true
+        step = Self.finishing
+        Task { @MainActor in
+            for _ in 0..<seconds {
+                guard self.web === web, self.busy else { return }
+                if await self.cookie("WikiTreeAPI_userName") { break }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+            guard self.web === web else { return }
+            let ok = await self.cookie("WikiTreeAPI_userName")
+            guard self.web === web else { return }
+            self.finish(ok, nil)
+        }
+    }
+
+    /// `step` while `finishApps` runs, apart from the steps of `logIn`.
+    private static let finishing = 10
+
+    /// Load `address` in a new unseen web view.
+    private func open(_ address: String) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: config)
@@ -1271,27 +1404,11 @@ struct LoginView: View {
             scene?.keyWindow?.addSubview(web)
         }
         self.web = web
-        // WikiTree's own login page, filled in and sent as a person would; that also takes care
-        // of anything the site checks first (its firewall's challenge, a session cookie).
+        onSite = false
         step = 0
         tries = 0
-        web.load(URLRequest(url: URL(string: "https://www.wikitree.com/index.php?title=Special:Userlogin")!))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            guard let self, self.web === web, self.busy else { return }
-            self.slow = true
-        }
-        // A login that hangs gives up after a minute. WikiTree can be slow (pages taking 25s or
-        // more), and it may have logged the member in even though its last page has not finished
-        // loading, so the cookies are checked before calling it a failure.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
-            guard let self, self.web === web, self.busy else { return }
-            Task { @MainActor in
-                let inApps = await self.cookie("WikiTreeAPI_userName")
-                let inSite = await self.cookie("_UserName")
-                let ok = inApps || inSite || self.step >= 2
-                self.finish(ok, ok ? nil : String(localized: "WikiTree did not answer. Check the connection and try again."))
-            }
-        }
+        web.load(URLRequest(url: URL(string: address)!))
+        return web
     }
 
     private func post(_ web: WKWebView, _ address: String, _ fields: [String: String]) {
@@ -1327,6 +1444,7 @@ struct LoginView: View {
     private func failed(_ webView: WKWebView, _ error: Error) {
         // A page replaced by the next one (a redirect done by script) is not a failure.
         guard webView === web, (error as NSError).code != NSURLErrorCancelled else { return }
+        if step == Self.finishing { return finish(false, nil) }
         // Once the site has taken the login, a hitch in the Tree Apps part still leaves the
         // member logged in; the Tree Apps page logs them in there when it next opens.
         if step >= 2 { finish(true, nil) } else {
@@ -1336,6 +1454,12 @@ struct LoginView: View {
 
     private func pageDone(_ webView: WKWebView) async {
         guard webView === web, busy else { return }
+        if step == Self.finishing {
+            // WikiTree asks for a login: nobody is logged in to the site after all.
+            let form = try? await webView.evaluateJavaScript("!!document.querySelector('input[name=wpPassword], input[type=password]')") as? Bool
+            if webView === web, form == true { finish(false, nil) }
+            return
+        }
         if step == 0 {
             let values = (try? JSONSerialization.data(withJSONObject: [email, password]))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
@@ -1375,6 +1499,7 @@ struct LoginView: View {
     /// The Tree Apps login, which comes back to the Tree Apps page to finish.
     private func apiLogin(_ webView: WKWebView) {
         step = 2
+        onSite = true
         post(webView, "https://api.wikitree.com/api.php",
              ["action": "clientLogin", "doLogin": "1", "returnURL": "https://www.wikitree.com/apps/",
               "wpEmail": email, "wpPassword": password])

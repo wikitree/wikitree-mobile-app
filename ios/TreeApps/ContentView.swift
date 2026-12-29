@@ -65,6 +65,13 @@ struct ContentView: View {
                             apps: shell.apps.map { ($0.key, $0.title) },
                             onApp: { key in
                                 shell.show(id: shell.personId.isEmpty ? shell.people.me?.id ?? "" : shell.personId, view: key)
+                            },
+                            backTo: shell.hasTreeApp ? shell.appTitle : nil,
+                            onBack: { shell.resume() },
+                            onLogOut: {
+                                // The watchlist belongs to the member who is leaving, so it goes too.
+                                watchlist.clear()
+                                shell.logOut()
                             }
                         )
                     )
@@ -270,6 +277,8 @@ struct ContentView: View {
     /// Keep the people the Tree App on screen has loaded (ancestors, CC7 and so on), for the
     /// People screen's name suggestions (see "People the Tree Apps load" in shell.js).
     private func collectPeople() {
+        // (logging out has just cleared what was kept for the member who is leaving)
+        guard !shell.people.loggingOut else { return }
         shell.webView.evaluateJavaScript("window.__wtShellTakePeople ? __wtShellTakePeople() : null") { result, _ in
             guard let text = result as? String, let data = text.data(using: .utf8),
                   let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }

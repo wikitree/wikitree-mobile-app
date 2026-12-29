@@ -126,8 +126,12 @@ class MainActivity : Activity() {
     /** The #name=...&view=... of a link still to be confirmed once the page has finished loading. */
     private var pendingHash: String? = null
     private var controlsFor = ""
-    /** False while the start screen is up after a fresh launch: nothing has been loaded yet. */
-    private var started = true
+    /**
+     * False until a Tree App is asked for: the start screen is up, or will be. It must be false
+     * while onCreate restores the last Tree App, or a wide one turns the phone to landscape for a
+     * moment before the start screen turns it back.
+     */
+    private var started = false
 
     /** Set while heading back to the tree from a site page, so a failed return can't loop. */
     private var returning = false
@@ -185,18 +189,20 @@ class MainActivity : Activity() {
         val afterLink = android.os.SystemClock.elapsedRealtime() - lastLinkAt < 10_000
         if (link != null) {
             lastLinkAt = android.os.SystemClock.elapsedRealtime()
+            started = true
             openLink(link)
         } else if (people || afterLink) {
             // The "Change person" shortcut: load, then offer the People screen. (The very first
             // run gets the start screen too: loading the Tree Apps page with nobody chosen shows
             // WikiTree's own login page to someone who is not logged in.)
+            started = true
             loadStart()
+            // (not before the People screen, which calls it once it is up: the same flip otherwise)
+            if (!people) applyOrientation()
             if (people) web.post { if (!isFinishing && !isDestroyed) showPeople() }
         } else {
             // A fresh launch, or Android bringing the app back after closing it (as it does
             // after an update): offer where to go instead of reloading the last Tree App.
-            started = false
-            applyOrientation()
             web.post { showStart() }
         }
         updateShortcuts()
@@ -246,7 +252,14 @@ class MainActivity : Activity() {
             start = PeopleDialog.Start(
                 apps = views(),
                 onApp = { leaveStart(); show(currentId.ifBlank { people.me()?.id ?: "" }, it) },
-                onBack = { if (loaded) leaveStart() else finish() },
+                onBack = {
+                    if (loaded) {
+                        leaveStart()
+                        if (stale) loadAfresh(startUrl())
+                    } else finish()
+                },
+                backTo = if (loaded) viewTitle(currentView) else null,
+                onLogOut = { logOut() },
                 askToNotify = { askToNotify(it) },
             ),
             watchlist = watchlist,
@@ -401,6 +414,8 @@ class MainActivity : Activity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(web, shellJs, setOf(SITE_ORIGIN))
         }
+        forgetScript = null
+        tellPageForget()
         tellPageNight()
 
         web.webViewClient = object : WebViewClient() {
@@ -460,7 +475,7 @@ class MainActivity : Activity() {
                     }
                 }
                 if (uri.host == SITE_HOST) {
-                    view.evaluateJavascript(shellJs, null)
+                    view.evaluateJavascript(forgetJs() + shellJs, null)
                     view.evaluateJavascript("window.__wtShellSetBars && __wtShellSetBars($showBars)", null)
                     applyControls()
                 }
@@ -593,6 +608,12 @@ class MainActivity : Activity() {
                 json.optString("id").takeIf { it.isNotBlank() }?.let { currentId = it }
                 json.optString("view").takeIf { it.isNotBlank() }?.let { currentView = it }
                 loggedIn = json.optBoolean("loggedIn")
+                if (loggedIn && progress.visibility != View.VISIBLE) stale = false
+                val before = prefs.getLong(KEY_FORGET_SAVED, 0L)
+                if (before > 0 && json.optLong("forgot") == before) {
+                    prefs.edit().remove(KEY_FORGET_SAVED).apply()
+                    tellPageForget()
+                }
                 val had = hasControls
                 hasControls = json.optBoolean("hasControls")
                 if (hasControls && !had && !showControls) hintControls()
@@ -741,6 +762,8 @@ class MainActivity : Activity() {
      * screen's name suggestions (see "People the Tree Apps load" in shell.js).
      */
     private fun collectPeople() {
+        // (logging out has just cleared what was kept for the member who is leaving)
+        if (people.loggingOut) return
         web.evaluateJavascript("window.__wtShellTakePeople ? __wtShellTakePeople() : null") { raw ->
             if (raw == null || raw == "null") return@evaluateJavascript
             // evaluateJavascript returns the string JSON-encoded, so decode twice.
@@ -941,7 +964,7 @@ class MainActivity : Activity() {
         val v = view.ifBlank { defaultView }
         val hash = "#name=${Uri.encode(id)}&view=${Uri.encode(v)}"
         // After a failed load the WebView holds only its error page, so a hash change can't work.
-        val onAppsPage = !loadFailed &&
+        val onAppsPage = !loadFailed && !stale &&
             Uri.parse(web.url ?: "").let { it.host == SITE_HOST && it.path?.startsWith("/apps") == true }
         if (onAppsPage) {
             // The Tree Apps page listens for hash changes and redraws without a reload. If it is
@@ -949,10 +972,95 @@ class MainActivity : Activity() {
             pendingHash = hash.removePrefix("#")
             web.evaluateJavascript("location.hash = ${JSONObject.quote(hash)}", null)
         } else {
-            // A fresh load: remember what was asked for, to apply again once the page is up.
-            pendingHash = hash.removePrefix("#")
-            web.loadUrl("$APPS_URL${Uri.encode(id)}$hash")
+            loadAfresh("$APPS_URL${Uri.encode(id)}$hash")
         }
+    }
+
+    /**
+     * "Log out of WikiTree": the Tree Apps logout (which also forgets saved data), then the
+     * WikiTree cookies go, so the site is logged out too; then the page loads afresh.
+     */
+    private fun logOut() {
+        if (people.loggingOut) return
+        // The start screen, if showing, turns into the login button at once.
+        people.loggingOut = true
+        people.onChange?.invoke()
+        forgetSaved()
+        if (web.url == null) {
+            // Just after launch, from the start screen, there is no page to log out in.
+            deleteCookies()
+        } else {
+            // (timed by the bar, not the web view, which may be replaced if its page engine stops)
+            var answered = false
+            web.evaluateJavascript("window.__wtShellLogout && __wtShellLogout()") {
+                if (!answered) {
+                    answered = true
+                    btnApp.postDelayed({ deleteCookies() }, 1000)
+                }
+            }
+            // A page that is stuck never answers: the cookies go anyway.
+            btnApp.postDelayed({
+                if (!answered) {
+                    answered = true
+                    deleteCookies()
+                }
+            }, 5000)
+        }
+        // The watchlist belongs to the member who is leaving, so it goes too.
+        watchlist.clear()
+        Birthdays.refresh(this)
+    }
+
+    private fun deleteCookies() {
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+            people.loggingOut = false
+            people.onChange?.invoke()
+            if (web.url != null) {
+                // Again, for anything the page saved while it was logging out.
+                forgetSaved()
+                loadAfresh(startUrl())
+                stale = true
+            }
+        }
+    }
+
+    /** The page underneath was loaded while logged out, so it is loaded afresh before it is shown. */
+    private var stale = false
+
+    /**
+     * Load [url] in full, even when only the part after # differs from the page that is open (the
+     * web view would then just move within the page). What was asked for is applied again once the
+     * page is up.
+     */
+    private fun loadAfresh(url: String) {
+        stale = false
+        pendingHash = Uri.parse(url).encodedFragment
+        if (!loadFailed && web.url?.substringBefore('#') == url.substringBefore('#')) web.reload() else web.loadUrl(url)
+    }
+
+    private var forgetScript: androidx.webkit.ScriptHandler? = null
+
+    /** After a logout, the time up to which shell.js must forget the Tree Apps' saved data. */
+    private fun forgetJs(): String {
+        val before = prefs.getLong(KEY_FORGET_SAVED, 0L)
+        return if (before > 0) "window.__wtShellForgetBefore = $before;\n" else ""
+    }
+
+    private fun tellPageForget() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        forgetScript?.remove()
+        forgetScript = forgetJs().takeIf { it.isNotEmpty() }
+            ?.let { WebViewCompat.addDocumentStartJavaScript(web, it, setOf(SITE_ORIGIN)) }
+    }
+
+    /**
+     * Have the Tree Apps page forget what it has saved up to now. Kept until the page says it is
+     * done (see refreshState), as no page may be open, or the app may be closed before one is.
+     */
+    private fun forgetSaved() {
+        prefs.edit().putLong(KEY_FORGET_SAVED, System.currentTimeMillis()).apply()
+        tellPageForget()
     }
 
     private fun showMenu(anchor: View) {
@@ -978,19 +1086,7 @@ class MainActivity : Activity() {
         menu.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> if (loggedIn) {
-                    // The Tree Apps logout (which also forgets saved data), then the WikiTree
-                    // cookies go, so the site is logged out too; then the page loads afresh.
-                    web.evaluateJavascript("window.__wtShellLogout && __wtShellLogout()") {
-                        web.postDelayed({
-                            CookieManager.getInstance().removeAllCookies {
-                                CookieManager.getInstance().flush()
-                                web.loadUrl(startUrl())
-                            }
-                        }, 1000)
-                    }
-                    // The watchlist belongs to the member who is leaving, so it goes too.
-                    watchlist.clear()
-                    Birthdays.refresh(this)
+                    logOut()
                 } else {
                     // The same native form as the start screen's button.
                     WikiTreeLogin(this) { web.reload() }.show()
@@ -1117,6 +1213,7 @@ class MainActivity : Activity() {
         private val PROFILE_ID = Regex("[^:/]+-\\d+")
         private const val KEY_STARTED = "started"
         private const val KEY_AUTO_ROTATE = "autoRotate"
+        private const val KEY_FORGET_SAVED = "forgetSavedBefore"
         private const val REQ_FILE = 1
         private const val REQ_NOTIFY = 2
         /** The "Change person" home-screen shortcut opens the People screen. */

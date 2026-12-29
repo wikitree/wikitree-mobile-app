@@ -1,13 +1,41 @@
 // Injected into the wikitree.com pages the app shows in its page sheet (profiles, G2G, help pages),
 // before the page draws. It changes only how the site looks on a phone; the website is untouched.
+// The footer is made smaller on every page; the rest is for G2G.
 // It works with or without the WikiTree Browser Extension on the page.
 (function () {
-    if (window.__wtPages || !/^\/g2g(\/|$)/.test(location.pathname)) return;
+    if (window.__wtPages || location.hostname !== "www.wikitree.com") return;
     window.__wtPages = true;
 
     // Phones only (the shorter side under 600px, as in shell.js).
     var PHONE = "@media (max-width: 599px), (max-height: 599px)";
     var ITEM = "html body .qa-q-list-item ";
+    var STICKY = "html.sticky-header.g2gStickyHeader body .qa-body-wrapper ";
+    var UP = STICKY.replace("html", "html.wt-g2g-up");
+
+    // The site's footer, on every page, took most of a phone's screen: a large logo, one link to a
+    // line and wide margins. A small logo beside the links on a line or two, then the notices in
+    // smaller text. Nothing is left out.
+    var FOOTER = "html body footer#footer ";
+    var footer = PHONE + " {" + [
+        FOOTER + "{ padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px)); }",
+        FOOTER + ".container { max-width: none; padding: 0 12px; }",
+        FOOTER + ".row { margin: 0; }",
+        FOOTER + ".row > * { margin: 0 !important; padding: 0; }",
+        FOOTER + ".row:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }",
+        FOOTER + ".row:first-child > :nth-child(1) { flex: 0 0 auto; width: auto; }",
+        FOOTER + ".row:first-child > :nth-child(2) { flex: 1 1 0; width: auto; min-width: 0; }",
+        FOOTER + ".row:first-child > :nth-child(3) { flex: 0 0 100%; }",
+        FOOTER + ".row + .row { margin-top: 6px !important; }",
+        FOOTER + "figure { margin: 0; line-height: 0; }",
+        FOOTER + "img { max-height: 36px; width: auto; }",
+        FOOTER + "ul.nav.nav--col-2 { display: flex; flex-flow: row wrap !important; column-gap: 14px; }",
+        FOOTER + "ul.nav .nav-item { margin: 0; }",
+        FOOTER + "ul.nav a.nav-link { font-size: .875rem; line-height: 1.3; padding: 5px 0; }",
+        FOOTER + "p { font-size: .75rem; line-height: 1.4; }"
+    ].join("\n") + "}";
+
+    // The rest is G2G's own.
+    var g2g = /^\/g2g(\/|$)/.test(location.pathname);
 
     // G2G's question lists put two large boxes (votes, answers) in a column of their own, so a
     // title had about half of a phone's width. When a long tag did not fit beside them, that
@@ -30,10 +58,11 @@
         ITEM + ".qa-q-item-main > .row small { order: 4; margin-left: 2px; opacity: .8; }",
         ITEM + ".qa-q-item-main > small { order: 5; font-size: .8125rem; line-height: 1.45; opacity: .8; }",
         ITEM + ".qa-q-item-tags { order: 6; margin: 0; }",
-        // The boxes become pills. Yellow stays for "no answers yet" and green for "answer
-        // selected"; votes and other answer counts are the site's light grey.
-        ITEM + ":is(.g2g-q-voting, .g2g-q-a-count) .box.rounded.rounded { width: auto; margin: 0; padding: 2px 9px !important; border: 0; border-radius: 999px !important; font-size: .8125rem !important; line-height: 1.4; background-color: rgb(240,240,235) !important; color: rgb(37,66,45) !important; }",
-        ITEM + ".g2g-q-a-count .box.rounded.rounded:has(.qa-a-count-zero) { background-color: rgb(255,238,153) !important; }",
+        // The boxes become pills in the site's own colours: green for votes, yellow for answers.
+        // No answers yet is a stronger yellow, and an answer selected is green with a tick.
+        ITEM + ":is(.g2g-q-voting, .g2g-q-a-count) .box.rounded.rounded { width: auto; margin: 0; padding: 2px 9px !important; border: 0; border-radius: 999px !important; font-size: .8125rem !important; line-height: 1.4; background-color: rgb(225,240,180) !important; color: rgb(37,66,45) !important; }",
+        ITEM + ".g2g-q-a-count .box.rounded.rounded { background-color: rgb(255,238,153) !important; }",
+        ITEM + ".g2g-q-a-count .box.rounded.rounded:has(.qa-a-count-zero) { background-color: rgb(250,209,88) !important; }",
         ITEM + ".g2g-q-a-count .box.rounded.rounded:has(.qa-a-count-selected) { background-color: rgb(225,240,180) !important; }",
         ITEM + ".qa-a-count-selected::after { content: ' \\2713'; font-weight: bold; }",
         ITEM + ":is(.qa-netvote-count-data, .qa-a-count-data) { display: inline; font-size: inherit; }",
@@ -51,12 +80,22 @@
         "html body .qa-nav-main .tabs--header :is(.container-lg, .row, .col) { margin: 0; padding: 0; min-width: 0; max-width: 100%; }",
         "html body .qa-nav-main nav.nav-tabs { display: flex; flex-wrap: nowrap !important; justify-content: flex-start !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 12px; -webkit-overflow-scrolling: touch; }",
         "html body .qa-nav-main nav.nav-tabs::-webkit-scrollbar { display: none; }",
-        "html body .qa-nav-main nav.nav-tabs .nav-link { flex: 0 0 auto; font-size: .875rem; padding: 6px 8px !important; margin-right: 4px; white-space: nowrap; }"
-    ].join("\n") + "}";
+        "html body .qa-nav-main nav.nav-tabs .nav-link { flex: 0 0 auto; font-size: .875rem; padding: 6px 8px !important; margin-right: 4px; white-space: nowrap; }",
+        // WBE's Sticky Header keeps the whole top of a G2G page in place (the site's header, the
+        // title, page numbers and tabs), about a third of a phone's screen. Keep only the tabs:
+        // the wrapper gets display: contents so that they can stay in place on their own. The
+        // site's header (menu and search) comes back above them on scrolling up (see watchScroll).
+        STICKY + "{ position: relative; }",
+        STICKY + ".qa-header { display: contents !important; }",
+        STICKY + ".qa-header > header { position: relative !important; top: auto !important; z-index: 1000; }",
+        STICKY + ".qa-nav-main { position: sticky; top: var(--x-sticky-banner-height, 0px); z-index: 998; padding-top: 4px; background-color: #fff; transition: top .18s; }",
+        UP + ".qa-header > header { position: sticky !important; top: var(--x-sticky-banner-height, 0px) !important; animation: wt-g2g-down .18s; }",
+        UP + ".qa-nav-main { top: calc(var(--x-sticky-banner-height, 0px) + var(--wt-g2g-head, 0px)); }"
+    ].join("\n") + "} @keyframes wt-g2g-down { from { transform: translateY(-100%); } }";
 
     var style = document.createElement("style");
     style.id = "wt-pages-style";
-    style.textContent = css;
+    style.textContent = footer + (g2g ? css : "");
     // This can run before the page has even its <html>: then add the style as soon as it does.
     if (document.documentElement) document.documentElement.appendChild(style);
     else new MutationObserver(function (_, seen) {
@@ -88,11 +127,39 @@
         if (t.right > n.right || t.left < n.left) nav.scrollLeft += t.left - n.left - (n.width - t.width) / 2;
     }
 
+    // Scrolling up a little brings the site's header back above the tabs; scrolling down puts it
+    // away again. On phones the site makes <body> the part that scrolls, not the window.
+    function watchScroll() {
+        var root = document.documentElement, header = document.querySelector(".qa-header > header");
+        if (!header) return;
+        var turn = 0, last = 0;
+        document.addEventListener("scroll", function (e) {
+            var box = e.target === document ? document.scrollingElement : e.target;
+            if (box !== root && box !== document.body) return;
+            // Kept within the page, so that iOS's bounce at either end doesn't count as a turn.
+            var y = Math.max(0, Math.min(box.scrollTop, box.scrollHeight - box.clientHeight));
+            var up = root.classList.contains("wt-g2g-up");
+            // turn: where the page last changed direction.
+            if (up ? y < last : y > last) turn = y;
+            last = y;
+            if (!up && turn - y > 12) {
+                root.style.setProperty("--wt-g2g-head", header.offsetHeight + "px");
+                root.classList.add("wt-g2g-up");
+                turn = y;
+            } else if (up && (y - turn > 12 || y === 0)) {
+                root.classList.remove("wt-g2g-up");
+                turn = y;
+            }
+        }, { capture: true, passive: true });
+    }
+
     function ready() {
         // Put last, so it follows the site's own style sheets.
         document.head.appendChild(style);
+        if (!g2g) return;
         markVotes();
         showTab();
+        watchScroll();
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
     else ready();

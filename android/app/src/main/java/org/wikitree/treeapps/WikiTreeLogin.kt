@@ -37,6 +37,12 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
     private var web: WebView? = null
     private var step = 0
     private var busy = false
+    private var stopFinishing: (() -> Unit)? = null
+
+    /** Stop [finishApps], if it is still at it. */
+    fun stopFinishing() {
+        stopFinishing?.invoke()
+    }
 
     fun show() {
         // Android ends the app if a window is opened over an activity that has gone.
@@ -106,7 +112,10 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
             // Forgotten password and the like: WikiTree's own login page.
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 dialog.dismiss()
-                WikiTreeSheet(activity).show(Uri.parse("https://www.wikitree.com/index.php?title=Special:Userlogin")) { onDone() }
+                WikiTreeSheet(activity).show(Uri.parse("https://www.wikitree.com/index.php?title=Special:Userlogin")) {
+                    // That page logs in to the site only, so the Tree Apps part follows.
+                    finishApps { onDone() }
+                }
             }
         }
         dialog.setOnDismissListener { if (!busy) onDone() }
@@ -124,6 +133,63 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
 
     private fun form(fields: Map<String, String>) =
         fields.entries.joinToString("&") { it.key + "=" + URLEncoder.encode(it.value, "UTF-8") }.toByteArray()
+
+    /**
+     * The Tree Apps part alone, for a member the site already has logged in: after WikiTree's own
+     * login page, or when a login stopped halfway. The Tree Apps page asks the API who is logged
+     * in to the site and finishes by itself, with no password. [done] gets false when nobody is
+     * logged in to the site.
+     */
+    @SuppressLint("SetJavaScriptEnabled")
+    fun finishApps(done: (Boolean) -> Unit) {
+        stopFinishing = null
+        if (cookie("WikiTreeAPI_userName")) return done(true)
+        if (activity.isFinishing || activity.isDestroyed) return done(false)
+        val view = WebView(activity).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            alpha = 0f
+        }
+        var finished = false
+        fun finish(ok: Boolean) {
+            if (finished) return
+            finished = true
+            CookieManager.getInstance().flush()
+            (view.parent as? ViewGroup)?.removeView(view)
+            view.destroy()
+            if (!activity.isFinishing && !activity.isDestroyed) done(ok)
+        }
+        view.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(page: WebView, url: String) {
+                if (finished) return
+                // WikiTree asks for a login: nobody is logged in to the site after all.
+                page.evaluateJavascript("!!document.querySelector('input[name=wpPassword], input[type=password]')") {
+                    if (it == "true") finish(false)
+                }
+            }
+
+            override fun onReceivedError(page: WebView, request: WebResourceRequest, error: WebResourceError) {
+                // (posted: a web view must not be destroyed inside its own callback)
+                if (request.isForMainFrame) main.post { finish(false) }
+            }
+
+            override fun onRenderProcessGone(page: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                finish(false)
+                return true
+            }
+        }
+        stopFinishing = { finish(false) }
+        activity.addContentView(view, ViewGroup.LayoutParams(1, 1))
+        view.loadUrl("https://www.wikitree.com/apps/")
+        var tries = 0
+        fun check() {
+            if (finished) return
+            if (cookie("WikiTreeAPI_userName")) finish(true)
+            else if (++tries >= 45 || activity.isDestroyed) finish(false)
+            else main.postDelayed({ check() }, 1000)
+        }
+        check()
+    }
 
     /** The site login (with "remember me"), then the Tree Apps' clientLogin. */
     @SuppressLint("SetJavaScriptEnabled")

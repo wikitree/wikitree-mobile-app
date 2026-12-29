@@ -99,6 +99,8 @@ class PeopleStore(context: Context) {
 
     /** Called on the main thread whenever the lists change (e.g. a name arrives). */
     var onChange: (() -> Unit)? = null
+    /** A logout is under way: until the cookies are gone, nobody counts as logged in. */
+    var loggingOut = false
 
     fun saved(): List<Person> = read(KEY_SAVED)
     fun recent(): List<Person> = read(KEY_RECENT)
@@ -112,6 +114,7 @@ class PeopleStore(context: Context) {
      * Their name is looked up like anyone else's.
      */
     fun me(): Person? {
+        if (loggingOut) return null
         val cookies = try {
             CookieManager.getInstance().getCookie("https://www.wikitree.com")
         } catch (_: Exception) {
@@ -126,6 +129,22 @@ class PeopleStore(context: Context) {
             ?.takeIf { Regex("\\S+-\\d+").matches(it) } ?: return null
         lookUp(id)
         return Person(id, cachedName(id), cachedDates(id), "", 0)
+    }
+
+    /**
+     * There is a session with the site but no sign of whose it is: a login that stopped halfway
+     * (see [WikiTreeLogin.finishApps]), or nobody logged in at all.
+     */
+    fun halfLoggedIn(): Boolean {
+        if (loggingOut) return false
+        val names = try {
+            CookieManager.getInstance().getCookie("https://www.wikitree.com")
+        } catch (_: Exception) {
+            null
+        }.orEmpty().split(';').map { it.trim() }.filter { it.substringAfter('=', "").isNotEmpty() }
+            .map { it.substringBefore('=') }
+        return names.any { it.endsWith("wtb__session") } &&
+            names.none { it == "WikiTreeAPI_userName" || it.endsWith("wtb_UserName") }
     }
 
     /** Note that [id] was shown in [view]. Returns true when the order of the recent list changed. */
