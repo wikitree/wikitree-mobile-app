@@ -314,10 +314,11 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     }
 
     /// "Log out of WikiTree": the Tree Apps logout (which also forgets saved data), then the
-    /// WikiTree cookies go, so the site is logged out too; then the page loads afresh.
+    /// WikiTree cookies go, so the site is logged out too; then the start screen offers to log in.
     func logOut() {
         guard !people.loggingOut else { return }
         people.beginLogOut()
+        started = false
         forgetSaved()
         // Just after launch, from the start screen, there is no page to log out in.
         guard webView.url != nil else { return deleteCookies() }
@@ -339,7 +340,9 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     private func deleteCookies() {
         let store = WKWebsiteDataStore.default().httpCookieStore
         store.getAllCookies { cookies in
-            let ours = cookies.filter { $0.domain.hasSuffix("wikitree.com") }
+            // (all but the site's firewall token, which says nothing about who is logged in: without
+            // it the next login has to pass the firewall's check first)
+            let ours = cookies.filter { $0.domain.hasSuffix("wikitree.com") && $0.name != "aws-waf-token" }
             let group = DispatchGroup()
             for cookie in ours {
                 group.enter()
@@ -351,7 +354,11 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
                 guard self.webView.url != nil else { return }
                 // Again, for anything the page saved while it was logging out.
                 self.forgetSaved()
-                self.loadAfresh(self.startURL())
+                // An empty page, not the Tree Apps page: logged out, that only leads to WikiTree's
+                // own login page, and a late answer to it could replace the session of a login
+                // made meanwhile. The next chart chosen loads the Tree Apps page afresh.
+                self.pendingHash = nil
+                self.webView.load(URLRequest(url: URL(string: "about:blank")!))
                 self.stale = true
             }
         }

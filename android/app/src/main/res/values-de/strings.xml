@@ -39,6 +39,8 @@
     <string name="login_refused">WikiTree hat dich nicht angemeldet.</string>
     <string name="login_no_page">Die WikiTree-Anmeldeseite wurde nicht geöffnet. Versuche es stattdessen mit der Webseite.</string>
     <string name="login_failed">Die Anmeldung hat nicht geklappt. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="login_apps_failed">WikiTree hat dich angemeldet, aber die Tree Apps haben nicht geantwortet. Warte eine Minute und versuche es dann erneut.</string>
+    <string name="login_checking">WikiTree-Anmeldung wird geprüft…</string>
     <string name="open_profile_of">WikiTree-Profil von %1$s öffnen</string>
     <string name="people_saved">Gespeichert</string>
     <string name="people_recent">Zuletzt</string>

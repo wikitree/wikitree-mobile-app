@@ -42,6 +42,8 @@
     <string name="login_refused">WikiTree did not log you in.</string>
     <string name="login_no_page">The WikiTree login page did not open. Try the web page instead.</string>
     <string name="login_failed">The login did not go through. Check the connection and try again.</string>
+    <string name="login_apps_failed">WikiTree has logged you in, but the Tree Apps did not answer. Wait a minute, then try again.</string>
+    <string name="login_checking">Checking for a WikiTree login…</string>
     <string name="open_profile_of">Open the WikiTree profile of %1$s</string>
     <string name="people_saved">Saved</string>
     <string name="people_recent">Recent</string>
