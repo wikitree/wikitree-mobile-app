@@ -91,7 +91,7 @@ final class Wbe: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler {
                                               forMainFrameOnly: true, in: .page))
     }
 
-    /// Takes WBE off; the page sheet's web views have no other user scripts.
+    /// Takes WBE off. This removes every user script, so the page sheet adds its own layout again.
     func detach(_ controller: WKUserContentController) {
         controller.removeScriptMessageHandler(forName: Wbe.handlerName, contentWorld: .page)
         controller.removeAllUserScripts()
