@@ -978,13 +978,14 @@ class MainActivity : Activity() {
 
     /**
      * "Log out of WikiTree": the Tree Apps logout (which also forgets saved data), then the
-     * WikiTree cookies go, so the site is logged out too; then the page loads afresh.
+     * WikiTree cookies go, so the site is logged out too; then the start screen offers to log in.
      */
     private fun logOut() {
         if (people.loggingOut) return
         // The start screen, if showing, turns into the login button at once.
         people.loggingOut = true
         people.onChange?.invoke()
+        if (started) showHome()
         forgetSaved()
         if (web.url == null) {
             // Just after launch, from the start screen, there is no page to log out in.
@@ -1019,7 +1020,12 @@ class MainActivity : Activity() {
             if (web.url != null) {
                 // Again, for anything the page saved while it was logging out.
                 forgetSaved()
-                loadAfresh(startUrl())
+                // An empty page, not the Tree Apps page: logged out, that only leads to WikiTree's
+                // own login page, and a late answer to it could replace the session of a login
+                // made meanwhile. The next chart chosen loads the Tree Apps page afresh.
+                loggedIn = false
+                pendingHash = null
+                web.loadUrl("about:blank")
                 stale = true
             }
         }

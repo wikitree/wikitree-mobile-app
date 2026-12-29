@@ -39,6 +39,8 @@
     <string name="login_refused">WikiTree heeft je niet ingelogd.</string>
     <string name="login_no_page">De inlogpagina van WikiTree ging niet open. Probeer in plaats daarvan de webpagina.</string>
     <string name="login_failed">Het inloggen is niet gelukt. Controleer de verbinding en probeer het opnieuw.</string>
+    <string name="login_apps_failed">WikiTree heeft je ingelogd, maar de Tree Apps gaven geen antwoord. Wacht een minuut en probeer het opnieuw.</string>
+    <string name="login_checking">WikiTree-login controleren…</string>
     <string name="open_profile_of">WikiTree-profiel van %1$s openen</string>
     <string name="people_saved">Bewaard</string>
     <string name="people_recent">Recent</string>

@@ -39,6 +39,8 @@
     <string name="login_refused">WikiTree no inició tu sesión.</string>
     <string name="login_no_page">La página de inicio de sesión de WikiTree no se abrió. Prueba la página web.</string>
     <string name="login_failed">No se pudo iniciar sesión. Comprueba la conexión y vuelve a intentarlo.</string>
+    <string name="login_apps_failed">WikiTree inició tu sesión, pero las Tree Apps no respondieron. Espera un minuto y vuelve a intentarlo.</string>
+    <string name="login_checking">Comprobando la sesión de WikiTree…</string>
     <string name="open_profile_of">Abrir el perfil de WikiTree de %1$s</string>
     <string name="people_saved">Guardados</string>
     <string name="people_recent">Recientes</string>

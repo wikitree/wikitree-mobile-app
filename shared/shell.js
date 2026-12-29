@@ -1596,7 +1596,30 @@
         else if (m.addListener) m.addListener(updateDock);
     });
 
+    // "Show WikiTree page bars" on a phone held upright: the bar's Tree App list, ID box, GO and help
+    // stacked up beside the profile icons and took a quarter of the screen. Give them one row of
+    // their own under the icons; the two labels stay for screen readers only.
+    var BARS_CSS =
+        "@media (max-width: 600px) {" +
+        " #settings-panel { clear: both; padding: 4px 0; }" +
+        " #settings-panel form > .row { flex-wrap: nowrap !important; margin: 0 !important; gap: 8px; }" +
+        " #settings-panel form > .row > * { flex: 0 0 auto; width: auto; margin: 0 !important; padding: 0 !important; }" +
+        " #settings-panel form > .row > .row { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }" +
+        " #settings-panel form > .row > .row:first-child { flex-grow: 1.5; }" +
+        " #settings-panel .row > .row > .col-auto { flex: 1 1 auto; width: 100%; min-width: 0; margin: 0 !important; padding: 0 !important; }" +
+        " #settings-panel .row > .row > .col-auto:has(> label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }" +
+        " #settings-panel #view-select, #settings-panel #wt-id-text { width: 100%; min-width: 0; }" +
+        " }";
+    function applyBars() {
+        if (document.getElementById("wt-shell-bars-css")) return;
+        var el = document.createElement("style");
+        el.id = "wt-shell-bars-css";
+        el.textContent = BARS_CSS;
+        (document.head || document.documentElement).appendChild(el);
+    }
+
     function apply() {
+        applyBars();
         var el = document.getElementById("wt-shell-css");
         var hide = !window.__wtShellShowBars;
         if (hide && !el) {

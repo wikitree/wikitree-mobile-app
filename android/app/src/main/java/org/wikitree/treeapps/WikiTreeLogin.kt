@@ -21,7 +21,7 @@ import java.net.URLEncoder
 
 /**
  * A native WikiTree login: email and password (the phone's password manager can fill them), sent
- * to WikiTree's own login forms by a WebView nobody sees. It shares the app's cookies, so the
+ * to WikiTree's own login form by a WebView nobody sees. It shares the app's cookies, so the
  * member ends up logged in to the www.wikitree.com site (with "remember me") and to the Tree Apps,
  * as if they had used the web pages. The password is not kept. Mirrors LoginView in People.swift.
  */
@@ -103,7 +103,9 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
                     password.text.clear()
                     go.isEnabled = true
                     go.text = activity.getString(R.string.login_go)
-                    if (ok) dialog.dismiss() else {
+                    // (closed while still logging in: nothing is left to dismiss, so tell the screen now)
+                    if (!dialog.isShowing) onDone()
+                    else if (ok) dialog.dismiss() else {
                         error.text = message
                         error.visibility = View.VISIBLE
                     }
@@ -191,7 +193,7 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
         check()
     }
 
-    /** The site login (with "remember me"), then the Tree Apps' clientLogin. */
+    /** The site login (with "remember me"), then the Tree Apps' own (see appsLogin below). */
     @SuppressLint("SetJavaScriptEnabled")
     private fun logIn(email: String, password: String, done: (Boolean, String?) -> Unit) {
         busy = true
@@ -212,9 +214,9 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
             web = null
             done(ok, message)
         }
-        // The Tree Apps login, which comes back to the Tree Apps page to finish.
+        // The Tree Apps login through the API, which comes back to the Tree Apps page to finish.
         fun apiLogin(web: WebView) {
-            step = 2
+            step = 3
             web.postUrl(
                 "https://api.wikitree.com/api.php",
                 form(
@@ -224,6 +226,26 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
                     ),
                 ),
             )
+        }
+        // The Tree Apps login, once the site has taken the login. The Tree Apps page asks who is
+        // logged in to the site and finishes by itself, so that is tried first. Posting the login
+        // to the API as well used to be the only way here, but the API turns requests away when it
+        // has had too many ("Limit exceeded") and then never comes back to the Tree Apps page: the
+        // login hung for a minute and the start screen asked for it again. Now that is only the
+        // second try. Either way, the login is done when the cookie with the member's ID is there.
+        fun appsLogin(page: WebView) {
+            step = 2
+            page.loadUrl("https://www.wikitree.com/apps/")
+            var seconds = 0
+            fun check() {
+                if (finished) return
+                if (cookie("WikiTreeAPI_userName")) return finish(true, null)
+                if (seconds >= 45) return finish(false, activity.getString(R.string.login_apps_failed))
+                if (seconds == 25 && step == 2) apiLogin(page)
+                seconds++
+                main.postDelayed({ check() }, 1000)
+            }
+            check()
         }
         // Fill in the login form and press Log In. The page may still be building it, so a
         // missing form is looked for again a few times, a second apart.
@@ -237,7 +259,7 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
                 if (raw == "\"ok\"") step = 1
                 // The site already counts the member as logged in; only the Tree Apps part may be missing.
                 else if (raw == "\"already\"") {
-                    if (cookie("WikiTreeAPI_userName")) finish(true, null) else apiLogin(web)
+                    if (cookie("WikiTreeAPI_userName")) finish(true, null) else appsLogin(web)
                 } else if (++tries >= 8) finish(false, activity.getString(R.string.login_no_page))
                 else main.postDelayed({ fill(web) }, 1000)
             }
@@ -253,7 +275,6 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(page: WebView, url: String) {
                 if (page !== web || finished) return
-                val host = Uri.parse(url).host
                 // Steps and page addresses only, never what was typed; for finding faults.
                 android.util.Log.i(TAG, "step $step finished ${url.substringBefore('?')} cookies ${cookieNames()}")
                 if (step == 0) {
@@ -263,34 +284,33 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
                 if (step == 1) {
                     // Logged in once the login form is gone; otherwise WikiTree says why on the
                     // page (wrong password, unknown email, ...), or the page title shows where it ended up.
-                    page.evaluateJavascript("(function(){if(document.querySelector('input[name=wpPassword]')){var m=document.querySelector('.errorbox, .error, .alert-danger, .warningbox');var t=m?m.innerText.trim():'';return 'fail:'+(t?t:'('+document.title+')');}return 'ok';})()") { raw ->
+                    page.evaluateJavascript("(function(){if(document.querySelector('input[name=wpPassword]')){var m=document.querySelector('.errorbox, .error, .alert-danger, .warningbox');var t=m?m.innerText.trim():'';return 'fail:'+(t?t:'('+document.title+')');}return document.querySelector('a[href*=\"Special:\"], a[href*=\"/wiki/\"]')?'ok':'wait';})()") { raw ->
+                        if (page !== web || finished || step != 1) return@evaluateJavascript
                         val said = try {
                             org.json.JSONArray("[$raw]").optString(0)
                         } catch (_: Exception) {
                             ""
                         }
+                        // Not a WikiTree page yet (its firewall's check, which reloads by itself).
+                        if (said == "wait") return@evaluateJavascript
                         android.util.Log.i(TAG, "after login: ${if (said == "ok") "ok" else "failed"}")
-                        if (said == "ok") apiLogin(page)
+                        if (said == "ok") appsLogin(page)
                         else finish(false, activity.getString(R.string.login_refused) + " " + said.removePrefix("fail:"))
                     }
-                } else if (step == 2 && host == "www.wikitree.com") {
-                    // The Tree Apps page finishes the login by itself; give it a few seconds.
-                    step = 3
-                    var tries = 0
-                    fun check() {
-                        if (cookie("WikiTreeAPI_userName") || ++tries >= 10) finish(true, null)
-                        else main.postDelayed({ check() }, 1000)
+                } else if (step == 2) {
+                    // The Tree Apps page sends someone the site has not logged in to its login form.
+                    page.evaluateJavascript("!!document.querySelector('input[name=wpPassword]')") {
+                        if (it == "true" && page === web && step == 2) finish(false, activity.getString(R.string.login_failed))
                     }
-                    check()
                 }
             }
 
             override fun onRenderProcessGone(page: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                 // Android stopped the page engine; unhandled, it would end the app. The login
-                // counts as done if the site had taken it already.
+                // counts as done if the Tree Apps had taken it already.
                 if (page === web) {
-                    if (step >= 2 || cookie("WikiTreeAPI_userName")) finish(true, null)
-                    else finish(false, activity.getString(R.string.login_failed))
+                    if (cookie("WikiTreeAPI_userName")) finish(true, null)
+                    else finish(false, activity.getString(if (step >= 2) R.string.login_apps_failed else R.string.login_failed))
                 } else {
                     (page.parent as? ViewGroup)?.removeView(page)
                     page.destroy()
@@ -301,19 +321,26 @@ class WikiTreeLogin(private val activity: Activity, private val onDone: () -> Un
             override fun onReceivedError(page: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (page !== web || !request.isForMainFrame) return
                 android.util.Log.i(TAG, "step $step error ${error.errorCode} ${error.description} ${request.url.host}${request.url.path}")
-                // Once the site has taken the login, a hitch in the Tree Apps part still leaves
-                // the member logged in; the Tree Apps page logs them in there when it next opens.
-                if (step >= 2) finish(true, null) else finish(false, activity.getString(R.string.login_failed))
+                // (posted: a web view must not be loaded or destroyed inside its own error callback)
+                val failed = step
+                main.post {
+                    if (finished || step != failed) return@post
+                    when (step) {
+                        2 -> apiLogin(page)
+                        3 -> finish(false, activity.getString(R.string.login_apps_failed))
+                        else -> finish(false, activity.getString(R.string.login_failed))
+                    }
+                }
             }
         }
         view.loadUrl("https://www.wikitree.com/index.php?title=Special:Userlogin")
-        // A login that hangs gives up after a minute. WikiTree can be slow, and it may have
-        // logged the member in before its last page finished loading, so the cookies are
-        // checked before calling it a failure.
+        // A site login that hangs gives up after a minute. WikiTree can be slow, and it may have
+        // logged the member in before its last page finished loading, so once the form was sent the
+        // Tree Apps page is tried before calling it a failure. (That part has its own time limit.)
         main.postDelayed({
-            if (!finished) android.util.Log.i(TAG, "gave up at step $step")
-            val ok = step >= 2 || cookie("WikiTreeAPI_userName") || cookie("_UserName")
-            if (ok) finish(true, null) else finish(false, activity.getString(R.string.login_failed))
+            if (finished || step >= 2) return@postDelayed
+            android.util.Log.i(TAG, "a minute gone at step $step")
+            if (step == 1) appsLogin(view) else finish(false, activity.getString(R.string.login_failed))
         }, 60_000)
     }
 }

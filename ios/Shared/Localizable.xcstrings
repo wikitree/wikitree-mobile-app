@@ -6878,6 +6878,86 @@
           }
         }
       }
+    },
+    "WikiTree has logged you in, but the Tree Apps did not answer. Wait a minute, then try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree hat dich angemeldet, aber die Tree Apps haben nicht geantwortet. Warte eine Minute und versuche es dann erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree inició tu sesión, pero las Tree Apps no respondieron. Espera un minuto y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree vous a connecté, mais les Tree Apps n’ont pas répondu. Attendez une minute, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree ti ha fatto accedere, ma le Tree Apps non hanno risposto. Aspetta un minuto e riprova."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree heeft je ingelogd, maar de Tree Apps gaven geen antwoord. Wacht een minuut en probeer het opnieuw."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree har loggat in dig, men Tree Apps svarade inte. Vänta en minut och försök igen."
+          }
+        }
+      }
+    },
+    "Checking for a WikiTree login…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree-Anmeldung wird geprüft…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Comprobando la sesión de WikiTree…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vérification de la connexion à WikiTree…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Verifica dell’accesso a WikiTree…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WikiTree-login controleren…"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kontrollerar inloggningen på WikiTree…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

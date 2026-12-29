@@ -128,6 +128,7 @@ final class PeopleStore: ObservableObject {
                 if site { halfLogins += 1 }
                 return
             }
+            halfLogins = 0
             if me?.isSame(id) != true { me = Person(id: id, name: cachedName(id), dates: cachedDates(id)) }
             lookUp(id)
         }
@@ -140,6 +141,7 @@ final class PeopleStore: ObservableObject {
     /// The start screen turns to its login button at once, not when the cookies have gone.
     func beginLogOut() {
         logOuts += 1
+        halfLogins = 0
         loggingOut = true
         me = nil
         meChecked = true
@@ -763,6 +765,15 @@ struct PeopleView: View {
                 .tint(wtButton)
                 // A login now would lose its cookies to the logout (a second at most).
                 .disabled(store.loggingOut)
+                // (a login that stopped halfway is being finished; it can take a while)
+                if finisher.busy {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Checking for a WikiTree login…")
+                    }
+                    .font(.callout)
+                    .foregroundColor(.secondary)
+                }
             } else {
                 ProgressView()
             }
@@ -1307,8 +1318,8 @@ struct LoginView: View {
     }
 }
 
-/// Posts the login to www.wikitree.com (the site, with "remember me"), then to the API's
-/// clientLogin (the Tree Apps), in a web view that is on screen but invisible, so the site's own
+/// Posts the login to www.wikitree.com (the site, with "remember me"), then opens the Tree Apps
+/// page, which logs in to the Tree Apps from that by itself, in a web view that is on screen but invisible, so the site's own
 /// pages and scripts run as usual and the cookies land in the app's store.
 @MainActor final class WikiTreeLogin: NSObject, ObservableObject, WKNavigationDelegate {
     @Published private(set) var busy = false
@@ -1341,16 +1352,14 @@ struct LoginView: View {
             guard let self, self.web === web, self.busy else { return }
             self.slow = true
         }
-        // A login that hangs gives up after a minute. WikiTree can be slow (pages taking 25s or
-        // more), and it may have logged the member in even though its last page has not finished
-        // loading, so the cookies are checked before calling it a failure.
+        // A site login that hangs gives up after a minute. WikiTree can be slow (pages taking 25s
+        // or more), and it may have logged the member in even though its last page has not finished
+        // loading, so once the form was sent the Tree Apps page is tried before calling it a
+        // failure. (The Tree Apps part has its own time limit.)
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
             guard let self, self.web === web, self.busy else { return }
-            Task { @MainActor in
-                let inApps = await self.cookie("WikiTreeAPI_userName")
-                let inSite = await self.cookie("_UserName")
-                let ok = inApps || inSite || self.step >= 2
-                self.finish(ok, ok ? nil : String(localized: "WikiTree did not answer. Check the connection and try again."))
+            if self.step == 1 { self.appsLogin(web) } else if self.step == 0 {
+                self.finish(false, String(localized: "WikiTree did not answer. Check the connection and try again."))
             }
         }
     }
@@ -1445,9 +1454,7 @@ struct LoginView: View {
         // A page replaced by the next one (a redirect done by script) is not a failure.
         guard webView === web, (error as NSError).code != NSURLErrorCancelled else { return }
         if step == Self.finishing { return finish(false, nil) }
-        // Once the site has taken the login, a hitch in the Tree Apps part still leaves the
-        // member logged in; the Tree Apps page logs them in there when it next opens.
-        if step >= 2 { finish(true, nil) } else {
+        if step == 2 { apiLogin(webView) } else if step == 3 { finish(false, Self.appsFailed) } else {
             finish(false, String(localized: "The login did not go through. Check the connection and try again."))
         }
     }
@@ -1468,7 +1475,7 @@ struct LoginView: View {
                 step = 1
             } else if result == "already" {
                 // The site already counts the member as logged in; only the Tree Apps part may be missing.
-                if await cookie("WikiTreeAPI_userName") { finish(true, nil) } else { apiLogin(webView) }
+                if await cookie("WikiTreeAPI_userName") { finish(true, nil) } else { appsLogin(webView) }
             } else {
                 // Not the login form yet (a firewall check reloads the page by itself).
                 tries += 1
@@ -1479,27 +1486,53 @@ struct LoginView: View {
         if step == 1 {
             // Logged in once the login form is gone; otherwise WikiTree says why on the page
             // (wrong password, unknown email, ...), or the page title shows where it ended up.
-            let said = (try? await webView.evaluateJavaScript("(function(){if(document.querySelector('input[name=wpPassword]')){var m=document.querySelector('.errorbox, .error, .alert-danger, .warningbox');var t=m?m.innerText.trim():'';return 'fail:'+(t?t:'('+document.title+')');}return 'ok';})()") as? String) ?? ""
+            let said = (try? await webView.evaluateJavaScript("(function(){if(document.querySelector('input[name=wpPassword]')){var m=document.querySelector('.errorbox, .error, .alert-danger, .warningbox');var t=m?m.innerText.trim():'';return 'fail:'+(t?t:'('+document.title+')');}return document.querySelector('a[href*=\"Special:\"], a[href*=\"/wiki/\"]')?'ok':'wait';})()") as? String) ?? ""
+            guard webView === web, busy, step == 1 else { return }
+            // Not a WikiTree page yet (its firewall's check, which reloads by itself).
+            if said == "wait" { return }
             guard said == "ok" else {
                 finish(false, "WikiTree did not log you in. " + said.replacingOccurrences(of: "fail:", with: ""))
                 return
             }
-            apiLogin(webView)
-        } else if step == 2, webView.url?.host == "www.wikitree.com" {
-            // The Tree Apps page finishes the login by itself; give it a few seconds.
-            step = 3
-            for _ in 0..<10 {
-                if await cookie("WikiTreeAPI_userName") { break }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            appsLogin(webView)
+        } else if step == 2 {
+            // The Tree Apps page sends someone the site has not logged in to its login form.
+            let form = try? await webView.evaluateJavaScript("!!document.querySelector('input[name=wpPassword]')") as? Bool
+            if webView === web, step == 2, form == true {
+                finish(false, String(localized: "The login did not go through. Check the connection and try again."))
             }
-            finish(true, nil)
         }
     }
 
-    /// The Tree Apps login, which comes back to the Tree Apps page to finish.
-    private func apiLogin(_ webView: WKWebView) {
+    /// The Tree Apps login, once the site has taken the login. The Tree Apps page asks who is
+    /// logged in to the site and finishes by itself, so that is tried first. Posting the login to
+    /// the API as well used to be the only way here, but the API turns requests away when it has
+    /// had too many ("Limit exceeded") and then never comes back to the Tree Apps page: the login
+    /// hung for a minute and the start screen asked for it again. Now that is only the second try.
+    /// Either way, the login is done when the cookie with the member's ID is there.
+    private func appsLogin(_ webView: WKWebView) {
         step = 2
         onSite = true
+        webView.load(URLRequest(url: URL(string: "https://www.wikitree.com/apps/")!))
+        Task { @MainActor in
+            for second in 0..<45 {
+                guard self.web === webView, self.busy else { return }
+                if await self.cookie("WikiTreeAPI_userName") {
+                    if self.web === webView { self.finish(true, nil) }
+                    return
+                }
+                if second == 25, self.web === webView, self.step == 2 { self.apiLogin(webView) }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+            if self.web === webView { self.finish(false, Self.appsFailed) }
+        }
+    }
+
+    private static let appsFailed = String(localized: "WikiTree has logged you in, but the Tree Apps did not answer. Wait a minute, then try again.")
+
+    /// The Tree Apps login through the API, which comes back to the Tree Apps page to finish.
+    private func apiLogin(_ webView: WKWebView) {
+        step = 3
         post(webView, "https://api.wikitree.com/api.php",
              ["action": "clientLogin", "doLogin": "1", "returnURL": "https://www.wikitree.com/apps/",
               "wpEmail": email, "wpPassword": password])

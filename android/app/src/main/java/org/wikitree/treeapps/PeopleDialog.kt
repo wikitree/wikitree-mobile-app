@@ -340,6 +340,16 @@ class PeopleDialog(
             // Not wider than a phone, so it still reads as a button on a tablet.
             width = minOf(activity.resources.displayMetrics.widthPixels - dp(48), dp(420))
         })
+        // Shown while a login that stopped halfway is being finished; it can take a while.
+        gateBusy = TextView(activity).apply {
+            text = activity.getString(R.string.login_checking)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(activity.getColor(R.color.text_secondary))
+            setPadding(0, dp(16), 0, 0)
+            visibility = View.INVISIBLE
+        }
+        column.addView(gateBusy)
         // The privacy policy (app store rules want it reachable in the app), then the version and
         // build number in small print at the bottom, so testers who can't log in can still say
         // which build they have.
@@ -659,6 +669,7 @@ class PeopleDialog(
 
     private var finishingLogin = false
     private var finisher: WikiTreeLogin? = null
+    private var gateBusy: TextView? = null
 
     /**
      * Logged in to the site but not the Tree Apps (a login that stopped halfway): finish that
@@ -670,8 +681,10 @@ class PeopleDialog(
         finishingLogin = true
         val login = WikiTreeLogin(activity) {}
         finisher = login
+        gateBusy?.visibility = View.VISIBLE
         login.finishApps { ok ->
             finishingLogin = false
+            gateBusy?.visibility = View.INVISIBLE
             if (ok && dialog.isShowing) refresh()
         }
     }
