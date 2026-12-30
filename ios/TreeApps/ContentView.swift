@@ -504,6 +504,9 @@ private final class WikiTreePage: NSObject, ObservableObject, WKNavigationDelega
         Wbe.shared.configure(config)
         Self.addPageLayout(config.userContentController)
         webView = WKWebView(frame: .zero, configuration: config)
+        // Its own colour for the cursor and selected text: from the sheet it would take the white
+        // of the bar's buttons, which can't be seen on the page.
+        webView.tintColor = .systemBlue
         super.init()
         #if DEBUG
         // Lets Safari's Develop menu show the page's console (WBE's messages among them).
