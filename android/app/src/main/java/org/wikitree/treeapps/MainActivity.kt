@@ -238,10 +238,15 @@ class MainActivity : Activity() {
     /** The start screen: pick a saved or recent person, or pick a Tree App. */
     private fun showStart() {
         if (started || isFinishing || isDestroyed) return
-        // Reached from the menu ("Home"), the Tree App stays loaded underneath: Back simply
-        // returns to it, and picking the same person and app shows it as it was.
+        // Reached from the menu ("Home") or with Back, the Tree App stays loaded underneath:
+        // picking the same person and app shows it as it was. After "Home", Back returns to it;
+        // after Back, another Back leaves the app.
         val loaded = isTreeAppsUrl(Uri.parse(web.url ?: ""))
         if (loaded) collectPeople()
+        val returnToApp = {
+            leaveStart(keepTrail = true)
+            if (stale) loadAfresh(startUrl())
+        }
         startDialog = PeopleDialog(
             activity = this,
             store = people,
@@ -252,12 +257,8 @@ class MainActivity : Activity() {
             start = PeopleDialog.Start(
                 apps = views(),
                 onApp = { leaveStart(); show(currentId.ifBlank { people.me()?.id ?: "" }, it) },
-                onBack = {
-                    if (loaded) {
-                        leaveStart()
-                        if (stale) loadAfresh(startUrl())
-                    } else finish()
-                },
+                onReturn = returnToApp,
+                onBack = { if (loaded && !startByBack) returnToApp() else finish() },
                 backTo = if (loaded) viewTitle(currentView) else null,
                 onLogOut = { logOut() },
                 askToNotify = { askToNotify(it) },
@@ -296,15 +297,20 @@ class MainActivity : Activity() {
         notifyAnswer = null
     }
 
-    /** "Home" in the menu: back to the start screen, leaving the Tree App as it is underneath. */
-    private fun showHome() {
+    /** Whether the start screen was reached with the phone's Back, so Back again leaves the app. */
+    private var startByBack = false
+
+    /** "Home" in the menu, or Back: the start screen, leaving the Tree App as it is underneath. */
+    private fun showHome(byBack: Boolean = false) {
+        startByBack = byBack
         started = false
         applyOrientation()
         showStart()
     }
 
     /** Something was chosen (or a link arrived): the start screen is done with. */
-    private fun leaveStart() {
+    private fun leaveStart(keepTrail: Boolean = false) {
+        if (!started && !keepTrail) trail.clear()
         started = true
         startDialog?.dismiss()
         startDialog = null
@@ -326,6 +332,7 @@ class MainActivity : Activity() {
             return
         }
         readHash(uri)
+        if (uri.fragment != null) addToTrail(currentId, currentView)
         pendingHash = uri.encodedFragment
         val current = Uri.parse(web.url ?: "")
         // The Tree Apps page switches person and app on a hash change, whatever its path shows.
@@ -385,9 +392,36 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    /**
+     * The charts (person and Tree App) shown since the start screen, the current one last, for
+     * Back. Not the web view's own history: that also holds login pages and the site's default
+     * chart, and charts from before the last visit to the start screen.
+     */
+    private val trail = mutableListOf<Pair<String, String>>()
+    /** When the shell last asked for a chart itself, by the phone's uptime clock. */
+    private var askedAt = 0L
+
+    private fun addToTrail(id: String, view: String) {
+        askedAt = android.os.SystemClock.elapsedRealtime()
+        appendToTrail(id, view)
+    }
+
+    private fun appendToTrail(id: String, view: String) {
+        if (id.isBlank() || view.isBlank()) return
+        val last = trail.lastOrNull()
+        if (last == null || !last.first.equals(id, ignoreCase = true) || last.second != view) trail.add(id to view)
+    }
+
+    /** Back: the chart before this one, then the start screen, and from there out of the app. */
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        val onChart = !loadFailed && !stale && isTreeAppsUrl(Uri.parse(web.url ?: ""))
+        if (onChart && trail.size > 1) {
+            trail.removeAt(trail.lastIndex)
+            trail.last().let { show(it.first, it.second) }
+        } else {
+            showHome(byBack = true)
+        }
     }
 
     // ---- WebView ---------------------------------------------------------------------------
@@ -469,9 +503,12 @@ class MainActivity : Activity() {
                     // A link that arrived while the page was still starting up (the Apps login
                     // can reload it) may have been overwritten by the site's default person and
                     // app, so apply it again now; setting the same hash again does nothing.
-                    pendingHash?.let {
+                    val pending = pendingHash
+                    if (pending != null) {
                         pendingHash = null
-                        view.evaluateJavascript("location.hash = ${JSONObject.quote("#$it")}", null)
+                        view.evaluateJavascript("location.hash = ${JSONObject.quote("#$pending")}", null)
+                    } else {
+                        appendToTrail(currentId, currentView)
                     }
                 }
                 if (uri.host == SITE_HOST) {
@@ -485,7 +522,14 @@ class MainActivity : Activity() {
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 // Fires for hash changes too, which is how the Tree Apps switch person/app.
-                readHash(Uri.parse(url))
+                val uri = Uri.parse(url)
+                readHash(uri)
+                // A person or app chosen on the page itself. Not while a page loads (the site may
+                // start with its own default chart) or just after the shell asked for a chart (the
+                // change may be an earlier one arriving late, as when Back is pressed quickly).
+                val settled = progress.visibility != View.VISIBLE &&
+                    android.os.SystemClock.elapsedRealtime() - askedAt > 1500
+                if (settled && isTreeAppsUrl(uri) && uri.fragment != null) appendToTrail(currentId, currentView)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -962,6 +1006,7 @@ class MainActivity : Activity() {
             return
         }
         val v = view.ifBlank { defaultView }
+        addToTrail(id, v)
         val hash = "#name=${Uri.encode(id)}&view=${Uri.encode(v)}"
         // After a failed load the WebView holds only its error page, so a hash change can't work.
         val onAppsPage = !loadFailed && !stale &&

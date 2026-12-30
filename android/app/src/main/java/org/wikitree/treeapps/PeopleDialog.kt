@@ -60,6 +60,9 @@ class PeopleDialog(
     class Start(
         val apps: List<Pair<String, String>>,
         val onApp: (String) -> Unit,
+        /** "Back to ..." in the start screen's ⋮ menu: return to the Tree App underneath. */
+        val onReturn: () -> Unit,
+        /** The phone's Back on the start screen. */
         val onBack: () -> Unit,
         /** The Tree App still loaded underneath (after "Home"), for "Back to …"; null if none. */
         val backTo: String? = null,
@@ -293,7 +296,7 @@ class PeopleDialog(
             finisher?.stopFinishing()
             onClosed()
         }
-        // Back on the start screen leaves the app; nothing has been loaded yet.
+        // Back on the start screen leaves the app, or returns to the Tree App (see showStart).
         if (start != null) dialog.setOnCancelListener { start.onBack() }
         refresh()
         finishLogin()
@@ -962,7 +965,7 @@ class PeopleDialog(
         menu.menu.add(0, 2, 1, R.string.menu_logout)
         menu.setOnMenuItemClickListener {
             when (it.itemId) {
-                1 -> start.onBack()
+                1 -> start.onReturn()
                 2 -> start.onLogOut()
             }
             true
