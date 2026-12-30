@@ -34,6 +34,17 @@
         FOOTER + "p { font-size: .75rem; line-height: 1.4; }"
     ].join("\n") + "}";
 
+    // Up to 980px wide the site makes <body> one screen high and lets it scroll inside the page.
+    // iOS then can't find the fields below its edge, and greys out the keyboard's next-field arrow.
+    // On the edit page (the one with #editform) let the page itself scroll instead. The bars that
+    // stay at the top would then cover the field being typed in (a phone held sideways shows only a
+    // line or so above the keyboard), so they scroll away while a field has the cursor.
+    var EDIT = "html body:has(#editform) ", TYPING = "html body:has(#editform :is(input, textarea):focus) ";
+    var edit = "@media (max-width: 980px) {" + [
+        EDIT.trim() + " { height: auto !important; overflow: visible !important; }",
+        TYPING + ":is(#banner, #banner-sticky, header, #searchBar, .tabs--wrapper) { position: relative !important; top: auto !important; }"
+    ].join("\n") + "}";
+
     // The rest is G2G's own.
     var g2g = /^\/g2g(\/|$)/.test(location.pathname);
 
@@ -95,7 +106,7 @@
 
     var style = document.createElement("style");
     style.id = "wt-pages-style";
-    style.textContent = footer + (g2g ? css : "");
+    style.textContent = footer + edit + (g2g ? css : "");
     // This can run before the page has even its <html>: then add the style as soon as it does.
     if (document.documentElement) document.documentElement.appendChild(style);
     else new MutationObserver(function (_, seen) {
