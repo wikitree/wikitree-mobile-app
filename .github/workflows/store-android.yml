@@ -1,6 +1,6 @@
 name: Upload to Google Play
 
-# Builds a signed Android App Bundle (AAB) and uploads it to Google Play's internal testing track.
+# Builds a signed Android App Bundle (AAB) and uploads it to Google Play's open testing track.
 # Run it by hand (Actions > Upload to Google Play > Run workflow, nothing to type) or by pushing a
 # tag like v1.0.0.
 #
@@ -123,7 +123,7 @@ jobs:
           name: wikitree-tree-apps-aab
           path: wikitree-tree-apps-*.aab
 
-      - name: Upload to Google Play (internal testing)
+      - name: Upload to Google Play (open testing)
         if: needs.check.outputs.upload == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
@@ -131,8 +131,7 @@ jobs:
           packageName: org.wikitree.treeapps
           releaseFiles: wikitree-tree-apps-*.aab
           releaseName: ${{ env.APP_VERSION }} (${{ env.APP_BUILD_NUMBER }})
-          track: internal
-          # Google only accepts "draft" releases until the app has been published once. Set the
-          # repository variable PLAY_RELEASE_STATUS to "completed" after that, so testers get each
-          # build without anyone pressing a button in Play Console.
-          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          track: beta # what Google's API calls open testing
+          # "completed" sends each build to Google's review and then to every tester. To check a build
+          # in Play Console first, set the repository variable PLAY_RELEASE_STATUS to "draft".
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}

@@ -5,7 +5,7 @@ Two GitHub Actions workflows build the app and upload it to the stores:
 | Workflow | File | What it does |
 | --- | --- | --- |
 | Upload to App Store Connect | `.github/workflows/store-ios.yml` | Builds and signs the iOS app (with its Anniversaries widget) and uploads it to App Store Connect. It shows in TestFlight once Apple has processed it. |
-| Upload to Google Play | `.github/workflows/store-android.yml` | Builds a signed Android App Bundle (AAB) and uploads it to the **internal testing** track. |
+| Upload to Google Play | `.github/workflows/store-android.yml` | Builds a signed Android App Bundle (AAB) and uploads it to the **open testing** track. |
 
 Both run only when started by hand (**Actions** tab > pick the workflow > **Run workflow**; there is
 nothing to type) or when a tag like `v1.0.0` is pushed (which runs both). Until the
@@ -43,7 +43,7 @@ API key values can be reused.
 | `ANDROID_UPLOAD_KEY_ALIAS` | secret | Google | The key's alias, for example `upload` |
 | `ANDROID_UPLOAD_KEY_PASSWORD` | secret | Google | The key's password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | secret | Google | The service account's JSON key, pasted as it is (not base64) |
-| `PLAY_RELEASE_STATUS` | variable (optional) | Google | Set to `completed` once the app's first release is out (see step 6 below). Until then uploads are drafts. |
+| `PLAY_RELEASE_STATUS` | variable (optional) | Google | Set to `draft` to hold each upload in Play Console until someone rolls it out (see step 6 below). Without it, uploads go to testers after Google's review. |
 
 To base64-encode a file on a Mac and put it straight into a secret with the GitHub CLI:
 
@@ -80,7 +80,7 @@ base64 -i distribution.p12 | gh secret set P12_DISTRIBUTION -R wikitree/wikitree
 **Every year**: when the distribution certificate is renewed, make both profiles again and update
 `P12_DISTRIBUTION`, `P12_PASSWORD` and the two `PROVISIONING_*` secrets.
 
-## Google Play (internal testing)
+## Google Play (open testing)
 
 Google needs the very first build uploaded by hand in Play Console; the workflow does every upload after
 that.
@@ -100,18 +100,16 @@ that.
 3. **First build, by hand.** Run "Upload to Google Play" with no `PLAY_SERVICE_ACCOUNT_JSON` secret yet.
    It builds the signed AAB and keeps it on the run page under **Artifacts**
    (`wikitree-tree-apps-aab`). Download it, unzip it, and in Play Console go to **Test and release >
-   Testing > Internal testing > Create new release** and upload the `.aab`. Add testers (an email list)
-   and roll the release out.
+   Testing > Open testing > Create new release**, upload the `.aab` and roll the release out.
 4. **Service account.** In Google Cloud Console (any project WikiTree owns), enable the **Google Play
    Android Developer API**, create a service account, and create a **JSON key** for it. In Play Console
    > **Users and permissions**, invite the service account's email address, give it access to this app
    with at least **Release apps to testing tracks** (and **View app information**), and save.
 5. Add the JSON key's contents as the `PLAY_SERVICE_ACCOUNT_JSON` secret. From now on each run uploads
-   to internal testing. A new service account can take up to a day before Google accepts it.
-6. Google only accepts **draft** releases from the API until the app has had a release go out, so the
-   workflow uploads drafts by default (press **Review release > Start rollout** in Play Console to send
-   one to testers). Once the first release has rolled out, set the `PLAY_RELEASE_STATUS` variable to
-   `completed` and each upload reaches internal testers by itself.
+   to open testing. A new service account can take up to a day before Google accepts it.
+6. Each upload goes to Google's review and then to every open tester by itself. To look at builds in
+   Play Console first, set the `PLAY_RELEASE_STATUS` variable to `draft`, then press **Review release >
+   Start rollout** there for each one. (Google accepts only drafts until the app's first release is out.)
 
 ## Releasing
 
