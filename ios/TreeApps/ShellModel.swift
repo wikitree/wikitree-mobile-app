@@ -95,7 +95,14 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
+        // Not the web view's own swipes: they follow its history, which also holds login pages and
+        // charts from before the last visit to the start screen. Only the very edge of the screen
+        // counts, so dragging a chart is left alone.
+        webView.allowsBackForwardNavigationGestures = false
+        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgeSwiped))
+        edge.edges = .left
+        webView.addGestureRecognizer(edge)
+        webView.scrollView.panGestureRecognizer.require(toFail: edge)
         // Show the shell's tan (dark in dark mode) until the page draws, not a white flash.
         webView.isOpaque = false
         webView.backgroundColor = .wtTan
@@ -147,6 +154,49 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         } else {
             load(url)
         }
+    }
+
+    // MARK: Back
+
+    private struct Chart { let id: String, view: String }
+
+    /// The charts (person and Tree App) shown since the start screen, the current one last, for
+    /// Back. The same as `trail` in MainActivity.kt.
+    private var trail: [Chart] = []
+    /// When the shell last asked for a chart itself.
+    private var askedAt = Date.distantPast
+
+    private func appendToTrail(_ id: String, _ view: String) {
+        guard !id.isEmpty, !view.isEmpty else { return }
+        if let last = trail.last, last.id.lowercased() == id.lowercased(), last.view == view { return }
+        trail.append(Chart(id: id, view: view))
+    }
+
+    /// The shell is about to show this chart. From the start screen it begins a new trail.
+    private func addToTrail(_ id: String, _ view: String) {
+        if !started { trail = [] }
+        askedAt = Date()
+        appendToTrail(id, view)
+    }
+
+    /// Back, from the bar's button or a swipe from the left edge: the chart before this one, then
+    /// the start screen.
+    func goBack() {
+        guard started else { return }
+        if trail.count > 1, !failed, !stale, hasTreeApp {
+            trail.removeLast()
+            let last = trail[trail.count - 1]
+            show(id: last.id, view: last.view)
+        } else {
+            goHome()
+        }
+    }
+
+    @objc private func edgeSwiped(_ swipe: UIScreenEdgePanGestureRecognizer) {
+        guard swipe.state == .ended else { return }
+        // Far enough, or a quick flick; a swipe taken back again does nothing.
+        let moved = swipe.translation(in: webView).x, speed = swipe.velocity(in: webView).x
+        if speed > -100, moved > 80 || (moved > 20 && speed > 500) { goBack() }
     }
 
     /// Leave the start screen for the last person and app.
@@ -208,8 +258,9 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             save()
             return
         }
-        started = true
         let v = view.isEmpty ? defaultView : view
+        addToTrail(id, v)
+        started = true
         let hash = "#name=\(Self.encode(id))&view=\(Self.encode(v))"
         if !failed, !stale, let url = webView.url, Self.isTreeApps(url) {
             // The Tree Apps page listens for hash changes and redraws without a reload.
@@ -222,13 +273,14 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     /// Show a person picked from outside the page (a home-screen shortcut), even while the page
     /// is still starting up: a fresh load then remembers the person and app as its pending hash.
     func jump(id: String, view: String) {
+        let v = view.isEmpty ? (viewKey.isEmpty ? defaultView : viewKey) : view
+        addToTrail(id, v)
         started = true
         if loading || webView.url == nil {
-            let v = view.isEmpty ? (viewKey.isEmpty ? defaultView : viewKey) : view
             let hash = "#name=\(Self.encode(id))&view=\(Self.encode(v))"
             if let url = URL(string: Self.appsURL + Self.encode(id) + hash) { load(url) }
         } else {
-            show(id: id, view: view.isEmpty ? viewKey : view)
+            show(id: id, view: v)
         }
     }
 
@@ -285,6 +337,8 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             if url.host == Self.siteHost { sheet = SheetURL(url: url) }
             return
         }
+        let link = Self.hashValues(url)
+        addToTrail(link["name"] ?? "", link["view"] ?? viewKey)
         started = true
         if let current = webView.url, Self.isTreeApps(current), let fragment = url.fragment {
             // The Tree Apps page switches person and app on a hash change, whatever its path.
@@ -414,19 +468,31 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     // MARK: State from the page
 
     private func readHash(_ url: URL) {
-        guard Self.isTreeApps(url), let fragment = url.fragment else { return }
-        for pair in fragment.split(separator: "&") {
-            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
-            guard parts.count == 2, let value = parts[1].removingPercentEncoding, !value.isEmpty else { continue }
-            if parts[0] == "name" { personId = value }
-            if parts[0] == "view", viewKey != value {
-                viewKey = value
-                showControls = UserDefaults.standard.bool(forKey: "controls_" + value)
-                applyControls()
-                refreshSoon()
-            }
+        guard Self.isTreeApps(url), url.fragment != nil else { return }
+        let values = Self.hashValues(url)
+        if let id = values["name"] { personId = id }
+        if let view = values["view"], viewKey != view {
+            viewKey = view
+            showControls = UserDefaults.standard.bool(forKey: "controls_" + view)
+            applyControls()
+            refreshSoon()
         }
         save()
+        // A person or app chosen on the page itself. Not while a page loads (the site may start
+        // with its own default chart) or just after the shell asked for a chart (the change may
+        // be an earlier one arriving late, as when Back is pressed quickly).
+        if started, !loading, Date().timeIntervalSince(askedAt) > 1.5 { appendToTrail(personId, viewKey) }
+    }
+
+    /// The name=, view= and so on after the # of a Tree Apps address, leaving out empty ones.
+    private static func hashValues(_ url: URL) -> [String: String] {
+        var values: [String: String] = [:]
+        for pair in (url.fragment ?? "").split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let value = parts[1].removingPercentEncoding, !value.isEmpty else { continue }
+            values[parts[0]] = value
+        }
+        return values
     }
 
     private func refreshState() {
@@ -534,6 +600,8 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
                         if (get(location.hash, "name") !== get(want, "name") || get(location.hash, "view") !== get(want, "view")) location.hash = want;
                     })(\(Self.quote(hash)))
                     """)
+            } else if started {
+                appendToTrail(personId, viewKey)
             }
         }
         webView.evaluateJavaScript("window.__wtShellSetBars && __wtShellSetBars(\(showBars))")

@@ -145,6 +145,11 @@ struct ContentView: View {
     /// The slim bar that replaces the site header and the Tree App / ID form.
     private var bar: some View {
         HStack(spacing: 0) {
+            // Retraces the charts shown, then the start screen, as Android's Back does.
+            barIcon("chevron.backward", "Back") {
+                showHint = false
+                shell.goBack()
+            }
             Menu {
                 Picker("Tree App", selection: Binding(
                     get: { shell.viewKey },
