@@ -18,7 +18,8 @@ move to WikiTree, and for WikiTree to publish it in the App Store and Google Pla
   Ancestor Webs, Family Timeline, Family Calendar and more). Pop-ups and help become phone-sized
   sheets.
 - Wide charts (Fan Chart, Dynamic Tree, Timeline, Super Tree and others) turn to landscape on
-  phones. A switch in the ⋮ menu turns this off. iPads are left free to rotate.
+  phones. A switch in the ⋮ menu turns this off, and another keeps the Home screen in
+  landscape too, so the screen doesn't turn between charts. iPads are left free to rotate.
 - **Tablets:** a Tree App's settings dock in a column beside the chart (below it in portrait),
   reports flow into two columns, and Share, Print and Saved people are buttons on the bar.
 - Light and dark mode follow the phone's setting.

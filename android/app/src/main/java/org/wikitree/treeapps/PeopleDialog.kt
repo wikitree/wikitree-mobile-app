@@ -70,6 +70,9 @@ class PeopleDialog(
         val onLogOut: () -> Unit = {},
         /** Ask Android for leave to post notifications; calls back with whether it was given. */
         val askToNotify: ((Boolean) -> Unit) -> Unit = { it(true) },
+        /** Whether "Home screen in landscape" is on, and the ⋮ menu's switch for it (phones only). */
+        val landscape: () -> Boolean = { false },
+        val onLandscape: () -> Unit = {},
     )
 
     private sealed class Row {
@@ -96,6 +99,8 @@ class PeopleDialog(
     private var gate: View? = null
     /** Start screen: the ⋮ menu button, shown only when logged in. */
     private var startMenu: View? = null
+    /** Start screen: the "Ask Genie" box, if there is one. */
+    private var genieBox: View? = null
 
     /** Name search: the people found, a line saying how it went, and a counter to drop late answers. */
     private var matches: List<Person> = emptyList()
@@ -235,7 +240,7 @@ class PeopleDialog(
         }
         find.addView(actionButton(activity.getString(R.string.find_go)) { submit() })
         body.addView(find)
-        if (start != null && Genie.isAvailable(activity)) body.addView(genieRow())
+        if (start != null && Genie.isAvailable(activity)) genieRow().let { genieBox = it; body.addView(it) }
 
         // Save or unsave the person on screen.
         val actions = LinearLayout(activity).apply {
@@ -708,11 +713,10 @@ class PeopleDialog(
             content.visibility = if (out) View.GONE else View.VISIBLE
             if (out) activity.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(g.windowToken, 0)
         }
+        // What a search finds comes straight under the search box: in landscape there is room for
+        // little else, so the Genie box makes way until the search box is cleared or changed.
+        genieBox?.visibility = if (suggestions.isEmpty() && seenSuggestions.isEmpty() && matches.isEmpty() && searchNote == null) View.VISIBLE else View.GONE
         rows = buildList {
-            if (me != null) {
-                add(heading(activity.getString(R.string.logged_in_as), "me"))
-                if (isOpen("me")) add(Row.Item(me.copy(view = currentView), saved = me.id.lowercase() in savedIds, inSaved = false, match = true))
-            }
             if (suggestions.isNotEmpty()) {
                 add(Row.Header(activity.getString(R.string.watchlist_suggestions)))
                 suggestions.forEach {
@@ -732,6 +736,10 @@ class PeopleDialog(
                 if (canShowMore()) {
                     add(Row.Action(activity.getString(if (loadingMore) R.string.find_searching else R.string.find_show_more)) { showMore() })
                 }
+            }
+            if (me != null) {
+                add(heading(activity.getString(R.string.logged_in_as), "me"))
+                if (isOpen("me")) add(Row.Item(me.copy(view = currentView), saved = me.id.lowercase() in savedIds, inSaved = false, match = true))
             }
             if (start != null && watchlist != null) addBirthdays(watchlist, savedIds)
             add(heading(activity.getString(R.string.people_saved), "saved", saved.size))
@@ -962,11 +970,15 @@ class PeopleDialog(
     private fun showStartMenu(anchor: View, start: Start) {
         val menu = PopupMenu(activity, anchor)
         start.backTo?.let { menu.menu.add(0, 1, 0, activity.getString(R.string.back_to, it)) }
-        menu.menu.add(0, 2, 1, R.string.menu_logout)
+        if (activity.resources.configuration.smallestScreenWidthDp < 600) {
+            menu.menu.add(0, 3, 1, R.string.menu_home_landscape).setCheckable(true).setChecked(start.landscape())
+        }
+        menu.menu.add(0, 2, 2, R.string.menu_logout)
         menu.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> start.onReturn()
                 2 -> start.onLogOut()
+                3 -> start.onLandscape()
             }
             true
         }
