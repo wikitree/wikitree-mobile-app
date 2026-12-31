@@ -2313,6 +2313,46 @@
         }
       }
     },
+    "Home screen in landscape": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Startbildschirm im Querformat"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pantalla de inicio en horizontal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Écran d'accueil en paysage"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Schermata iniziale in orizzontale"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Startscherm liggend"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Startskärmen i liggande läge"
+          }
+        }
+      }
+    },
     "Landscape for wide charts": {
       "localizations": {
         "de": {

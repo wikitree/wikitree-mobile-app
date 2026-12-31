@@ -468,6 +468,13 @@ struct PeopleView: View {
         genieHasKey = Genie.hasAiKey()
     }
 
+    /// Whether a search has something to show. It comes straight under the search box: in landscape
+    /// there is room for little else, so the Genie box makes way until the search box is cleared or
+    /// changed.
+    private var hasResults: Bool {
+        !suggestions.isEmpty || !seenSuggestions.isEmpty || !matches.isEmpty || searchNote != nil
+    }
+
     /// The start screen while logged out: only the login button (see `loginGate`).
     private var loggedOut: Bool { start != nil && store.me == nil }
 
@@ -502,7 +509,7 @@ struct PeopleView: View {
                     } else if let note = voice.note {
                         Text(note).font(.footnote).foregroundStyle(.secondary)
                     }
-                    if start != nil, Wbe.shared.isEnabled {
+                    if start != nil, Wbe.shared.isEnabled, !hasResults {
                         // Genie, WBE's assistant: a question, or a search in Genie's own words.
                         HStack {
                             // Genie's lamp, from WBE's own icon.
@@ -547,13 +554,6 @@ struct PeopleView: View {
                         }
                     }
                 }
-                if start != nil, let me = store.me {
-                    Section {
-                        if openMe { row(me, match: true) }
-                    } header: {
-                        heading(String(localized: "Logged in as"), open: $openMe)
-                    }
-                }
                 if !suggestions.isEmpty {
                     Section("From your watchlist") {
                         ForEach(suggestions) { s in
@@ -584,6 +584,13 @@ struct PeopleView: View {
                                 .foregroundStyle(wtAccent)
                                 .disabled(loadingMore)
                         }
+                    }
+                }
+                if start != nil, let me = store.me {
+                    Section {
+                        if openMe { row(me, match: true) }
+                    } header: {
+                        heading(String(localized: "Logged in as"), open: $openMe)
                     }
                 }
                 if start != nil { birthdays }
@@ -735,6 +742,7 @@ struct PeopleView: View {
                     Label(String(localized: "Back to \(title)"), systemImage: "chart.pie")
                 }
             }
+            if Rotation.isPhone { HomeLandscapeToggle() }
             Button("Log out of WikiTree", action: start.onLogOut)
         } label: {
             Image(systemName: "ellipsis")

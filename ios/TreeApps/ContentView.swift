@@ -114,7 +114,8 @@ struct ContentView: View {
             PageSheet(url: item.url, listen: item.listen)
         }
         .onAppear { Rotation.apply(for: shell.started ? shell.viewKey : "") }
-        // The start screen is never locked sideways, even when the last chart was a wide one.
+        // The start screen ("") is only locked sideways if the user chose that, whatever the last
+        // chart was.
         .onChange(of: shell.started) { on in
             Rotation.apply(for: on ? shell.viewKey : "")
             // Home: the Tree App stays loaded underneath, so what it has loaded can be kept now.
@@ -247,6 +248,7 @@ struct ContentView: View {
                             Rotation.apply(for: shell.viewKey)
                         }
                     ))
+                    HomeLandscapeToggle()
                 }
                 Button("Privacy policy") { shell.openPrivacyPolicy() }
                 // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
@@ -307,6 +309,14 @@ struct ContentView: View {
             if !shell.started { shell.start() }
             askPerson()
         }
+    }
+}
+
+/// "Home screen in landscape", in the ⋮ menus of the start screen and the Tree Apps (phones only).
+struct HomeLandscapeToggle: View {
+    @AppStorage(Rotation.homeKey) private var on = false
+    var body: some View {
+        Toggle("Home screen in landscape", isOn: Binding(get: { on }, set: { on = $0; Rotation.home = $0 }))
     }
 }
 

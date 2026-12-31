@@ -203,6 +203,8 @@ class MainActivity : Activity() {
         } else {
             // A fresh launch, or Android bringing the app back after closing it (as it does
             // after an update): offer where to go instead of reloading the last Tree App.
+            // (turned already, so nothing shows upright before the start screen is up)
+            applyOrientation()
             web.post { showStart() }
         }
         updateShortcuts()
@@ -262,11 +264,14 @@ class MainActivity : Activity() {
                 backTo = if (loaded) viewTitle(currentView) else null,
                 onLogOut = { logOut() },
                 askToNotify = { askToNotify(it) },
+                landscape = { prefs.getBoolean(KEY_HOME_LANDSCAPE, false) },
+                onLandscape = { toggleHomeLandscape() },
             ),
             watchlist = watchlist,
             apps = views(),
         ).also {
             it.show()
+            applyOrientation()
             // Once a week the watchlist is fetched again, quietly, if it has been loaded before.
             if (watchlist.fetchedAt != 0L && watchlist.isStale) it.loadWatchlist(watchlist, quiet = true)
         }
@@ -304,8 +309,14 @@ class MainActivity : Activity() {
     private fun showHome(byBack: Boolean = false) {
         startByBack = byBack
         started = false
-        applyOrientation()
+        // (turns the phone once it is up; turning before that would flash upright on the way)
         showStart()
+    }
+
+    /** "Home screen in landscape" in either ⋮ menu. */
+    private fun toggleHomeLandscape() {
+        prefs.edit().putBoolean(KEY_HOME_LANDSCAPE, !prefs.getBoolean(KEY_HOME_LANDSCAPE, false)).apply()
+        applyOrientation()
     }
 
     /** Something was chosen (or a link arrived): the start screen is done with. */
@@ -741,9 +752,12 @@ class MainActivity : Activity() {
     /** Called again by [WikiTreeSheet] as a page opens or closes over the app. */
     fun applyOrientation() {
         val isPhone = resources.configuration.smallestScreenWidthDp < 600
-        // The start screen is not a wide chart, whatever the last app was, and nor is a profile,
-        // another page or the People screen open over the chart: the lock is let go until it closes.
-        val lock = started && isPhone && !WikiTreeSheet.isShowing && peopleDialog?.isShowing != true && prefs.getBoolean(KEY_AUTO_ROTATE, true) && currentView in landscapeViews
+        // The start screen is not a wide chart, whatever the last app was, so it only locks if the
+        // user asked for that (to save the screen turning between wide charts). A profile, another
+        // page or the People screen open over either lets the lock go until it closes.
+        val wide = if (started) prefs.getBoolean(KEY_AUTO_ROTATE, true) && currentView in landscapeViews
+        else prefs.getBoolean(KEY_HOME_LANDSCAPE, false)
+        val lock = wide && isPhone && !WikiTreeSheet.isShowing && peopleDialog?.isShowing != true
         val wanted = if (lock) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (requestedOrientation != wanted) requestedOrientation = wanted
@@ -1130,6 +1144,8 @@ class MainActivity : Activity() {
         if (resources.configuration.smallestScreenWidthDp < 600) {
             m.add(0, 6, 5, R.string.menu_auto_landscape).setCheckable(true)
                 .setChecked(prefs.getBoolean(KEY_AUTO_ROTATE, true))
+            m.add(0, 14, 5, R.string.menu_home_landscape).setCheckable(true)
+                .setChecked(prefs.getBoolean(KEY_HOME_LANDSCAPE, false))
         }
         m.add(0, 13, 6, R.string.menu_privacy)
         // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
@@ -1151,6 +1167,7 @@ class MainActivity : Activity() {
                 8 -> showPeople()
                 13 -> openInSheet(Uri.parse(PRIVACY_POLICY_URL))
                 9 -> showHome()
+                14 -> toggleHomeLandscape()
                 6 -> {
                     prefs.edit().putBoolean(KEY_AUTO_ROTATE, !prefs.getBoolean(KEY_AUTO_ROTATE, true)).apply()
                     applyOrientation()
@@ -1264,6 +1281,7 @@ class MainActivity : Activity() {
         private val PROFILE_ID = Regex("[^:/]+-\\d+")
         private const val KEY_STARTED = "started"
         private const val KEY_AUTO_ROTATE = "autoRotate"
+        private const val KEY_HOME_LANDSCAPE = "homeLandscape"
         private const val KEY_FORGET_SAVED = "forgetSavedBefore"
         private const val REQ_FILE = 1
         private const val REQ_NOTIFY = 2
