@@ -1,6 +1,7 @@
 // Injected into the wikitree.com pages the app shows in its page sheet (profiles, G2G, help pages),
 // before the page draws. It changes only how the site looks on a phone; the website is untouched.
-// The footer is made smaller on every page; the rest is for G2G.
+// The footer is made smaller on every page, and profiles use the full width of a phone held
+// sideways; the rest is for G2G.
 // It works with or without the WikiTree Browser Extension on the page.
 (function () {
     if (window.__wtPages || location.hostname !== "www.wikitree.com") return;
@@ -43,6 +44,18 @@
     var edit = "@media (max-width: 980px) {" + [
         EDIT.trim() + " { height: auto !important; overflow: visible !important; }",
         TYPING + ":is(#banner, #banner-sticky, header, #searchBar, .tabs--wrapper) { position: relative !important; top: auto !important; }"
+    ].join("\n") + "}";
+
+    // Profiles on a phone held sideways. The site's layout (Bootstrap) keeps a page's content in a
+    // column 540px wide on screens of 576 to 767px, which left wide empty margins on a phone in
+    // landscape. The Ancestors tab scrolls sideways inside that column, so its tree looked cut off
+    // well short of the edge of the screen. Let the content use the whole width.
+    var PROFILE = "html body.profile ";
+    var profile = "@media (min-width: 576px) and (max-height: 599px) {" + [
+        PROFILE + ".container { max-width: none !important; }",
+        // The tabs' row is 12px wider than its column on each side; at full width that made the
+        // page wider than the screen.
+        PROFILE + "#Tree-section .row { margin-right: 0; }"
     ].join("\n") + "}";
 
     // The rest is G2G's own.
@@ -106,7 +119,7 @@
 
     var style = document.createElement("style");
     style.id = "wt-pages-style";
-    style.textContent = footer + edit + (g2g ? css : "");
+    style.textContent = footer + edit + profile + (g2g ? css : "");
     // This can run before the page has even its <html>: then add the style as soon as it does.
     if (document.documentElement) document.documentElement.appendChild(style);
     else new MutationObserver(function (_, seen) {
