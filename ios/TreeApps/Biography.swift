@@ -30,30 +30,14 @@ enum Biography {
     /// Fetch and clean the biography of `id`, with the member's WikiTree login so private
     /// profiles they may see are read too.
     static func fetch(_ id: String) async throws -> Text {
-        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
-            .filter { "api.wikitree.com".hasSuffix($0.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))) }
-        var parts = URLComponents(string: "https://api.wikitree.com/api.php")!
-        parts.queryItems = [
+        let answer = await WikiTreeAPI.call([
             .init(name: "action", value: "getProfile"),
-            .init(name: "appId", value: "TreeAppsMobile"),
             .init(name: "bioFormat", value: "wiki"),
             .init(name: "fields", value: "Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,Bio"),
             .init(name: "key", value: id),
-        ]
-        var request = URLRequest(url: parts.url!, timeoutInterval: 15)
-        if let header = HTTPCookie.requestHeaderFields(with: cookies)["Cookie"] {
-            request.setValue(header, forHTTPHeaderField: "Cookie")
-        }
-        let data: Data
-        do {
-            let (body, response) = try await URLSession(configuration: .ephemeral).data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.network }
-            data = body
-        } catch {
-            throw Failure.network
-        }
-        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw Failure.network }
-        guard let p = list.first?["profile"] as? [String: Any],
+        ], cookie: await WikiTreeAPI.cookie())
+        guard let answer else { throw Failure.network }
+        guard let p = answer.json["profile"] as? [String: Any],
               let wiki = (p["bio"] ?? p["Bio"]) as? String else { throw Failure.isPrivate }
         let paragraphs = clean(wiki)
         if paragraphs.isEmpty { throw Failure.empty }

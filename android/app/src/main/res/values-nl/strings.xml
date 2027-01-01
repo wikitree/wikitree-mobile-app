@@ -185,5 +185,6 @@
     <string name="find_variants">Niemand heeft precies die achternaam, dus hier staan ook andere spellingen bij.</string>
     <string name="find_more_year">%1$d van %2$d getoond. Voeg een geboortejaar of -plaats toe om te verfijnen.</string>
     <string name="find_more_count">%1$d van %2$d getoond.</string>
+    <string name="find_private">Niet getoond vanwege privacy: %1$d</string>
     <string name="seen_suggestions">Uit je Tree Apps</string>
 </resources>

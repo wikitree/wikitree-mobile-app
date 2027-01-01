@@ -6,10 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.webkit.CookieManager
-import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /**
@@ -42,18 +38,18 @@ object Biography {
     fun fetch(id: String, done: (Text?, Failure?) -> Unit) {
         val main = Handler(Looper.getMainLooper())
         // The member's WikiTree login, so private profiles they may see are read too.
-        val cookie = CookieManager.getInstance().getCookie("https://api.wikitree.com").orEmpty()
+        val cookie = WikiTreeApi.cookie()
         Thread {
             val result: Pair<Text?, Failure?> = try {
-                val body = get(
-                    "https://api.wikitree.com/api.php?action=getProfile&appId=TreeAppsMobile&bioFormat=wiki" +
+                val answer = WikiTreeApi.call(
+                    "action=getProfile&bioFormat=wiki" +
                         "&fields=Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthDecade,DeathDecade,Bio" +
                         "&key=" + URLEncoder.encode(id, "UTF-8"),
                     cookie,
                 )
-                val profile = body?.let { JSONArray(it).optJSONObject(0)?.optJSONObject("profile") }
+                val profile = answer?.json?.optJSONObject("profile")
                 when {
-                    body == null -> null to Failure.NETWORK
+                    answer == null -> null to Failure.NETWORK
                     profile == null -> null to Failure.PRIVATE
                     else -> {
                         val name = PeopleStore.describe(profile)?.first ?: id
@@ -67,18 +63,6 @@ object Biography {
             }
             main.post { done(result.first, result.second) }
         }.start()
-    }
-
-    private fun get(address: String, cookie: String): String? {
-        val conn = URL(address).openConnection() as HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 15_000
-        if (cookie.isNotBlank()) conn.setRequestProperty("Cookie", cookie)
-        return try {
-            if (conn.responseCode != 200) null else conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
     }
 
     /** Headings where the biography proper ends: what follows is sources and notes about them. */

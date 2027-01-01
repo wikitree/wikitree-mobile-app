@@ -185,5 +185,6 @@
     <string name="find_variants">Niemand hat genau diesen Nachnamen, daher sind auch andere Schreibweisen dabei.</string>
     <string name="find_more_year">%1$d von %2$d werden angezeigt. Ein Geburtsjahr oder -ort grenzt die Suche ein.</string>
     <string name="find_more_count">%1$d von %2$d werden angezeigt.</string>
+    <string name="find_private">Aus Datenschutzgründen nicht angezeigt: %1$d</string>
     <string name="seen_suggestions">Aus deinen Tree Apps</string>
 </resources>

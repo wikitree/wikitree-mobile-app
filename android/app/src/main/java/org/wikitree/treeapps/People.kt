@@ -6,8 +6,6 @@ import android.os.Looper
 import android.webkit.CookieManager
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -89,13 +87,25 @@ data class Notable(val tag: String, val about: String, val rank: Int) {
 }
 
 /**
+ * One page of a name search: the [people] who can be listed, in WikiTree's order (their dates
+ * include the birthplace), how many matches WikiTree sent ([received]), and how many there are in
+ * all. WikiTree counts private profiles but sends them without a name, so those can't be listed.
+ */
+data class SearchPage(val people: List<Person>, val received: Int, val total: Int) {
+    val hidden get() = received - people.size
+}
+
+/**
  * Saved (starred) and recently viewed people, kept on the phone only.
- * Names and dates come from the public WikiTree API, looked up once per person and cached.
+ * Names and dates come from the WikiTree API, looked up as the logged-in member and cached.
  */
 class PeopleStore(context: Context) {
     private val prefs = context.getSharedPreferences("people", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
+    /** Lookups under way or answered since the app was opened, as "member|person". */
     private val looking = mutableSetOf<String>()
+    /** The member the names of everyone saved and recent were last looked up for. */
+    private var namesFor: String? = null
 
     /** Called on the main thread whenever the lists change (e.g. a name arrives). */
     var onChange: (() -> Unit)? = null
@@ -114,6 +124,17 @@ class PeopleStore(context: Context) {
      * Their name is looked up like anyone else's.
      */
     fun me(): Person? {
+        val id = memberId() ?: return null
+        lookUp(listOf(id))
+        // Someone has logged in (or the app was opened afresh): private people may now have names.
+        if (id != namesFor) {
+            namesFor = id
+            lookUp((saved() + recent()).map { it.id })
+        }
+        return Person(id, cachedName(id), cachedDates(id), "", 0)
+    }
+
+    private fun memberId(): String? {
         if (loggingOut) return null
         val cookies = try {
             CookieManager.getInstance().getCookie("https://www.wikitree.com")
@@ -122,13 +143,11 @@ class PeopleStore(context: Context) {
         } ?: return null
         val pairs = cookies.split(';').map { it.trim() }.filter { it.substringAfter('=', "").isNotEmpty() }
         if (pairs.none { it.substringBefore('=').let { n -> n.endsWith("wtb__session") || n.endsWith("wtb_UserName") } }) return null
-        val id = pairs
+        return pairs
             .firstOrNull { it.substringBefore('=').let { n -> n == "WikiTreeAPI_userName" || n.endsWith("wtb_UserName") } }
             ?.substringAfter('=')
             ?.let { URLDecoder.decode(it, "UTF-8").replace(' ', '_') }
-            ?.takeIf { Regex("\\S+-\\d+").matches(it) } ?: return null
-        lookUp(id)
-        return Person(id, cachedName(id), cachedDates(id), "", 0)
+            ?.takeIf { Regex("\\S+-\\d+").matches(it) }
     }
 
     /**
@@ -162,7 +181,7 @@ class PeopleStore(context: Context) {
         if (saved.any { it.id.equals(id, true) }) {
             write(KEY_SAVED, saved.map { if (it.id.equals(id, true)) it.copy(view = view) else it })
         }
-        lookUp(id)
+        lookUp(listOf(id))
         return moved || old == null
     }
 
@@ -172,7 +191,7 @@ class PeopleStore(context: Context) {
         if (existing != null) list.remove(existing)
         else list.add(0, Person(id, cachedName(id), cachedDates(id), view, System.currentTimeMillis()))
         write(KEY_SAVED, list)
-        lookUp(id)
+        lookUp(listOf(id))
         onChange?.invoke()
         return existing == null
     }
@@ -197,90 +216,128 @@ class PeopleStore(context: Context) {
     private fun cachedName(id: String) = prefs.getString("name_$id", "") ?: ""
     private fun cachedDates(id: String) = prefs.getString("dates_$id", "") ?: ""
 
-    /** Fetch the person's name and years once, off the main thread. Private profiles may not say. */
-    private fun lookUp(id: String) {
-        if (prefs.contains("name_$id") || !looking.add(id)) return
+    /**
+     * Whether the cached name of [id] is all that [member] (null: nobody logged in) can see. A
+     * private person's name depends on who asks, so it is kept with who it was fetched for.
+     */
+    private fun isKnown(id: String, member: String?): Boolean {
+        if (!prefs.contains("name_$id")) return false
+        val seenBy = prefs.getString("as_$id", null)
+        return seenBy == PUBLIC || seenBy == member
+    }
+
+    /** Fetch people's names and years, as the logged-in member, unless they are known already. */
+    private fun lookUp(ids: List<String>) {
+        val member = memberId()
+        val wanted = ids.distinct().filter { it.isNotBlank() && !isKnown(it, member) && looking.add("$member|$it") }
+        if (wanted.isEmpty()) return
+        val cookie = if (member == null) null else WikiTreeApi.cookie()
         Thread {
-            val result = try {
-                fetch(id)
-            } catch (_: Exception) {
-                null
-            }
-            main.post {
-                looking.remove(id)
-                if (result == null) return@post
-                prefs.edit().putString("name_$id", result.first).putString("dates_$id", result.second).apply()
-                for (key in listOf(KEY_SAVED, KEY_RECENT)) {
-                    write(key, read(key).map {
-                        if (it.id.equals(id, true)) it.copy(name = result.first, dates = result.second) else it
-                    })
-                }
-                onChange?.invoke()
+            for (keys in wanted.chunked(LOOKUP_KEYS)) {
+                val answer = WikiTreeApi.call(
+                    "action=getPeople" +
+                        "&fields=Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthDecade,DeathDecade,Privacy" +
+                        "&keys=" + URLEncoder.encode(keys.joinToString(","), "UTF-8"),
+                    cookie,
+                ) { it.has("people") }
+                main.post { if (answer == null) looking.removeAll(keys.map { "$member|$it" }.toSet()) else keep(keys, answer, member) }
             }
         }.start()
+    }
+
+    /** Store the names in a getPeople [answer], fetched for [member]. */
+    private fun keep(keys: List<String>, answer: WikiTreeApi.Answer, member: String?) {
+        val now = memberId()
+        // That member has logged out meanwhile: what only they may see is not kept.
+        if (answer.asMember && member != now) return
+        val people = answer.json.optJSONObject("people") ?: return
+        val byKey = answer.json.optJSONObject("resultByKey") ?: return
+        val names = HashMap<String, Pair<String, String>>()
+        val edit = prefs.edit()
+        for (id in keys) {
+            val p = byKey.optJSONObject(id)?.let { people.optJSONObject(it.optString("Id")) } ?: continue
+            // (a late answer from the public API does not replace what the member can see)
+            if (!answer.asMember && isKnown(id, now)) continue
+            val found = describe(p) ?: continue
+            names[id.lowercase()] = found
+            edit.putString("name_$id", found.first).putString("dates_$id", found.second)
+            when {
+                p.optBoolean("Privacy_IsAtLeastPublic") -> edit.putString("as_$id", PUBLIC)
+                answer.asMember -> edit.putString("as_$id", member)
+                else -> edit.remove("as_$id")
+            }
+        }
+        if (names.isEmpty()) return
+        edit.apply()
+        rename { names[it.lowercase()] }
+        onChange?.invoke()
+    }
+
+    /** After logging out: forget the names and dates that only the member who left may see. */
+    fun forgetPrivate() {
+        namesFor = null
+        looking.clear()
+        val ids = prefs.all.filter { (key, value) -> key.startsWith("as_") && value != PUBLIC }.keys.map { it.removePrefix("as_") }
+        if (ids.isEmpty()) return
+        val edit = prefs.edit()
+        for (id in ids) edit.remove("name_$id").remove("dates_$id").remove("as_$id")
+        edit.apply()
+        val gone = ids.map { it.lowercase() }.toSet()
+        rename { if (it.lowercase() in gone) "" to "" else null }
+    }
+
+    /** Give the people saved and recent the name and dates [found] has for their ID, if any. */
+    private fun rename(found: (String) -> Pair<String, String>?) {
+        for (key in listOf(KEY_SAVED, KEY_RECENT)) {
+            write(key, read(key).map { p -> found(p.id)?.let { p.copy(name = it.first, dates = it.second) } ?: p })
+        }
     }
 
     /**
      * Search WikiTree by name, with birth and death years and places if given (see [NameSearch]):
      * the last word of the name is the last name, anything before it the first name.
-     * [done] gets up to [SEARCH_FETCH] people from match [start] on, in WikiTree's order (their
-     * dates include the birthplace), and the total number of matches, or null if the search
-     * failed. Categories and Templates come in the same call to tell notables apart.
+     * [done] gets up to [SEARCH_FETCH] matches from match [start] on (see [SearchPage]), or null if
+     * the search failed. Categories and Templates come in the same call to tell notables apart.
      * Without [variants] only that last name is matched; with it, WikiTree also matches names it
      * counts as variants (George Beacall also finds Georg Bickel and Johann Georg Büchel).
+     *
+     * It searches as the logged-in member (see [WikiTreeApi]), so private profiles that member
+     * may see are listed too.
      */
-    fun search(text: String, start: Int = 0, variants: Boolean, done: (List<Person>?, Int) -> Unit) {
+    fun search(text: String, start: Int = 0, variants: Boolean, done: (SearchPage?) -> Unit) {
         val query = NameSearch.parse(text)
         val last = query.last
         val first = query.first
+        val cookie = if (loggingOut) null else WikiTreeApi.cookie()
         Thread {
             val result = try {
-                val json = get(
-                    "https://api.wikitree.com/api.php?action=searchPerson&appId=TreeAppsMobile" +
-                        "&fields=Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthLocation,Categories,Templates" +
-                        "&limit=$SEARCH_FETCH&start=$start&LastName=" + URLEncoder.encode(last, "UTF-8") +
-                        "&FirstName=" + URLEncoder.encode(first, "UTF-8") +
-                        (if (variants) "" else "&skipVariants=1") + query.queryString,
-                )?.let { JSONArray(it).optJSONObject(0) }
+                val params = "action=searchPerson" +
+                    "&fields=Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthLocation,Categories,Templates" +
+                    "&limit=$SEARCH_FETCH&start=$start&LastName=" + URLEncoder.encode(last, "UTF-8") +
+                    "&FirstName=" + URLEncoder.encode(first, "UTF-8") +
+                    (if (variants) "" else "&skipVariants=1") + query.queryString
+                val json = WikiTreeApi.call(params, cookie) { it.has("matches") }?.json
                 val found = json?.optJSONArray("matches")
                 if (json == null) null
-                else (0 until (found?.length() ?: 0)).mapNotNull { i ->
+                else SearchPage((0 until (found?.length() ?: 0)).mapNotNull { i ->
                     val p = found?.optJSONObject(i) ?: return@mapNotNull null
                     val id = p.optString("Name").ifBlank { return@mapNotNull null }
                     val (name, dates) = describe(p) ?: return@mapNotNull null
                     val detail = listOf(dates, p.optString("BirthLocation")).filter { it.isNotBlank() }.joinToString("  ·  ")
                     Person(id, name, detail, "", 0, Notable.from(p))
-                } to json.optInt("total")
+                }, found?.length() ?: 0, json.optInt("total"))
             } catch (_: Exception) {
                 null
             }
-            main.post { done(result?.first, result?.second ?: 0) }
+            main.post { done(result) }
         }.start()
     }
 
-    private fun fetch(id: String): Pair<String, String>? {
-        val url = URL(
-            "https://api.wikitree.com/api.php?action=getProfile&appId=TreeAppsMobile" +
-                "&fields=Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthDecade,DeathDecade" +
-                "&key=" + URLEncoder.encode(id, "UTF-8"),
-        )
-        val text = get(url.toString()) ?: return null
-        val profile = JSONArray(text).optJSONObject(0)?.optJSONObject("profile") ?: return null
-        return describe(profile)
-    }
-
-    private fun get(address: String): String? {
-        val conn = URL(address).openConnection() as HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 10_000
-        return try {
-            if (conn.responseCode != 200) null else conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
-    }
-
     companion object {
+        /** In "as_" + ID: anyone may see the name cached for that person. */
+        private const val PUBLIC = "public"
+        /** How many people one getPeople call is asked for. */
+        private const val LOOKUP_KEYS = 100
         /** Matches shown at a time (besides notables): "Show more" adds this many again. */
         const val SEARCH_LIMIT = 10
         /** Matches fetched per call: notables among them are all shown, the rest [SEARCH_LIMIT] at a time. */

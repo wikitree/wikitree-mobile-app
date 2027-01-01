@@ -70,8 +70,50 @@ struct Notable: Codable, Equatable {
     }
 }
 
+/// Calls to the WikiTree API as the logged-in member, with the web view's cookies. They go to the
+/// site's own address, where those cookies count: without them WikiTree holds back the details of
+/// private profiles the member may see. Logged out, or if that call fails, the public API is asked.
+/// Mirrors WikiTreeApi.kt on Android.
+enum WikiTreeAPI {
+    private static let site = "https://www.wikitree.com/api.php"
+    private static let publicSite = "https://api.wikitree.com/api.php"
+    /// (ephemeral, and never answered from a cache: an answer may be for this member only)
+    private static let session = URLSession(configuration: .ephemeral)
+
+    /// The login cookies, if any, as a header to pass to `call`.
+    @MainActor
+    static func cookie() async -> String? {
+        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+            .filter { "www.wikitree.com".hasSuffix($0.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))) }
+        return cookies.isEmpty ? nil : HTTPCookie.requestHeaderFields(with: cookies)["Cookie"]
+    }
+
+    /// Ask the API; nil if no answer came. `items` is the query without the app's ID, and `accept`
+    /// says whether an answer is what was asked for (not an error, say). `asMember` tells whether
+    /// it was asked with the member's login.
+    static func call(_ items: [URLQueryItem], cookie: String?,
+                     accept: ([String: Any]) -> Bool = { _ in true }) async -> (json: [String: Any], asMember: Bool)? {
+        if let cookie, let json = await get(site, items, cookie), accept(json) { return (json, true) }
+        if let json = await get(publicSite, items, nil), accept(json) { return (json, false) }
+        return nil
+    }
+
+    private static func get(_ api: String, _ items: [URLQueryItem], _ cookie: String?) async -> [String: Any]? {
+        guard var parts = URLComponents(string: api) else { return nil }
+        parts.queryItems = [URLQueryItem(name: "appId", value: "TreeAppsMobile")] + items
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.httpShouldHandleCookies = false
+        if let cookie { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+        return list.first
+    }
+}
+
 /// Saved (starred) and recently viewed people, kept on the phone only. Names and dates come from
-/// the public WikiTree API, looked up once per person and cached. Mirrors People.kt on Android.
+/// the WikiTree API, looked up as the logged-in member and cached. Mirrors People.kt on Android.
 final class PeopleStore: ObservableObject {
     @Published private(set) var saved: [Person]
     @Published private(set) var recent: [Person]
@@ -84,6 +126,7 @@ final class PeopleStore: ObservableObject {
     @Published private(set) var halfLogins = 0
 
     private let defaults = UserDefaults.standard
+    /// Lookups under way or answered since the app was opened, as "member|person".
     private var looking = Set<String>()
     private static let maxRecent = 25
 
@@ -129,8 +172,13 @@ final class PeopleStore: ObservableObject {
                 return
             }
             halfLogins = 0
-            if me?.isSame(id) != true { me = Person(id: id, name: cachedName(id), dates: cachedDates(id)) }
-            lookUp(id)
+            if me?.isSame(id) != true {
+                me = Person(id: id, name: cachedName(id), dates: cachedDates(id))
+                // Someone has logged in (or the app was opened afresh): private people may now have names.
+                lookUp([id] + (saved + recent).map(\.id))
+            } else {
+                lookUp([id])
+            }
         }
     }
 
@@ -145,6 +193,7 @@ final class PeopleStore: ObservableObject {
         loggingOut = true
         me = nil
         meChecked = true
+        forgetPrivate()
     }
 
     func endLogOut() { loggingOut = false }
@@ -162,7 +211,7 @@ final class PeopleStore: ObservableObject {
         // Keep a saved person's last app current too, so tapping them reopens where they were.
         if let i = saved.firstIndex(where: { $0.isSame(id) }) { saved[i].view = view }
         persist()
-        lookUp(id)
+        lookUp([id])
     }
 
     func toggleSaved(_ id: String, view: String) {
@@ -170,7 +219,7 @@ final class PeopleStore: ObservableObject {
             saved.remove(at: i)
         } else {
             saved.insert(Person(id: id, name: cachedName(id), dates: cachedDates(id), view: view), at: 0)
-            lookUp(id)
+            lookUp([id])
         }
         persist()
     }
@@ -235,40 +284,98 @@ final class PeopleStore: ObservableObject {
     private func cachedName(_ id: String) -> String { defaults.string(forKey: "name_" + id) ?? "" }
     private func cachedDates(_ id: String) -> String { defaults.string(forKey: "dates_" + id) ?? "" }
 
-    /// Fetch the person's name and years once. Private profiles may not say.
-    private func lookUp(_ id: String) {
-        guard defaults.object(forKey: "name_" + id) == nil, looking.insert(id).inserted else { return }
-        var parts = URLComponents(string: "https://api.wikitree.com/api.php")!
-        parts.queryItems = [
-            URLQueryItem(name: "action", value: "getProfile"),
-            URLQueryItem(name: "appId", value: "TreeAppsMobile"),
-            URLQueryItem(name: "fields", value: "Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthDecade,DeathDecade"),
-            URLQueryItem(name: "key", value: id),
-        ]
-        guard let url = parts.url else { return }
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            let found = data.flatMap(Self.describe)
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.looking.remove(id)
-                guard let found else { return }
-                self.defaults.set(found.name, forKey: "name_" + id)
-                self.defaults.set(found.dates, forKey: "dates_" + id)
-                for i in self.saved.indices where self.saved[i].isSame(id) {
-                    self.saved[i].name = found.name
-                    self.saved[i].dates = found.dates
+    /// In "as_" + ID: anyone may see the name cached for that person.
+    private static let anyone = "public"
+    /// How many people one getPeople call is asked for.
+    private static let lookUpKeys = 100
+
+    /// Whether the cached name of `id` is all that `member` (nil: nobody logged in) can see. A
+    /// private person's name depends on who asks, so it is kept with who it was fetched for.
+    private func isKnown(_ id: String, _ member: String?) -> Bool {
+        guard defaults.object(forKey: "name_" + id) != nil else { return false }
+        let seenBy = defaults.string(forKey: "as_" + id)
+        return seenBy == Self.anyone || seenBy == member
+    }
+
+    /// Fetch people's names and years, as the logged-in member, unless they are known already.
+    private func lookUp(_ ids: [String]) {
+        let member = me?.id
+        func mark(_ id: String) -> String { (member ?? "") + "|" + id }
+        let wanted = ids.filter { !$0.isEmpty && !isKnown($0, member) && looking.insert(mark($0)).inserted }
+        guard !wanted.isEmpty else { return }
+        Task { @MainActor in
+            var cookie: String?
+            if member != nil { cookie = await WikiTreeAPI.cookie() }
+            for start in stride(from: 0, to: wanted.count, by: Self.lookUpKeys) {
+                let keys = Array(wanted[start..<min(start + Self.lookUpKeys, wanted.count)])
+                let answer = await WikiTreeAPI.call([
+                    URLQueryItem(name: "action", value: "getPeople"),
+                    URLQueryItem(name: "fields", value: "Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthDecade,DeathDecade,Privacy"),
+                    URLQueryItem(name: "keys", value: keys.joined(separator: ",")),
+                ], cookie: cookie) { $0["people"] != nil }
+                if let answer {
+                    keep(keys, answer.json, asMember: answer.asMember, member: member)
+                } else {
+                    looking.subtract(keys.map(mark))
                 }
-                if self.me?.isSame(id) == true {
-                    self.me?.name = found.name
-                    self.me?.dates = found.dates
-                }
-                for i in self.recent.indices where self.recent[i].isSame(id) {
-                    self.recent[i].name = found.name
-                    self.recent[i].dates = found.dates
-                }
-                self.persist()
             }
-        }.resume()
+        }
+    }
+
+    /// Store the names in a getPeople answer, fetched for `member`.
+    private func keep(_ keys: [String], _ json: [String: Any], asMember: Bool, member: String?) {
+        // That member has logged out meanwhile: what only they may see is not kept.
+        if asMember, member != me?.id { return }
+        guard let people = json["people"] as? [String: Any],
+              let byKey = json["resultByKey"] as? [String: Any] else { return }
+        var names: [String: (name: String, dates: String)] = [:]
+        for id in keys {
+            guard let number = (byKey[id] as? [String: Any])?["Id"],
+                  let p = people["\(number)"] as? [String: Any] else { continue }
+            // (a late answer from the public API does not replace what the member can see)
+            if !asMember, isKnown(id, me?.id) { continue }
+            guard let found = Self.describe(p) else { continue }
+            names[id.lowercased()] = found
+            defaults.set(found.name, forKey: "name_" + id)
+            defaults.set(found.dates, forKey: "dates_" + id)
+            if p["Privacy_IsAtLeastPublic"] as? Bool == true {
+                defaults.set(Self.anyone, forKey: "as_" + id)
+            } else if asMember {
+                defaults.set(member, forKey: "as_" + id)
+            } else {
+                defaults.removeObject(forKey: "as_" + id)
+            }
+        }
+        if !names.isEmpty { rename { names[$0.lowercased()] } }
+    }
+
+    /// After logging out: forget the names and dates that only the member who left may see.
+    private func forgetPrivate() {
+        looking = []
+        let ids = defaults.dictionaryRepresentation()
+            .filter { $0.key.hasPrefix("as_") && $0.value as? String != Self.anyone }
+            .map { String($0.key.dropFirst("as_".count)) }
+        guard !ids.isEmpty else { return }
+        for id in ids {
+            for key in ["name_", "dates_", "as_"] { defaults.removeObject(forKey: key + id) }
+        }
+        let gone = Set(ids.map { $0.lowercased() })
+        rename { gone.contains($0.lowercased()) ? (name: "", dates: "") : nil }
+    }
+
+    /// Give the people saved and recent, and the member, the name and dates `found` has for their ID.
+    private func rename(_ found: @escaping (String) -> (name: String, dates: String)?) {
+        func renamed(_ p: Person) -> Person {
+            guard let new = found(p.id) else { return p }
+            var p = p
+            p.name = new.name
+            p.dates = new.dates
+            return p
+        }
+        saved = saved.map(renamed)
+        recent = recent.map(renamed)
+        me = me.map(renamed)
+        persist()
     }
 
     /// Matches shown at a time (besides notables): "Show more" adds this many again.
@@ -276,41 +383,48 @@ final class PeopleStore: ObservableObject {
     /// Matches fetched per call: notables among them are all shown, the rest `searchLimit` at a time.
     static let searchFetch = 50
 
+    /// One page of a name search: the people who can be listed, in WikiTree's order (their dates
+    /// include the birthplace), how many matches WikiTree sent, and how many there are in all.
+    /// WikiTree counts private profiles but sends them without a name, so those can't be listed.
+    struct SearchPage {
+        let people: [Person]
+        let received: Int
+        let total: Int
+        var hidden: Int { received - people.count }
+    }
+
     /// Search WikiTree by name, with birth and death years and places if given (see NameSearch):
     /// the last word of the name is the last name, anything before it the first name. `done` gets
-    /// up to `searchFetch` people from match `start` on, in WikiTree's order (their dates include
-    /// the birthplace), and the total number of matches, or nil if the search failed. Categories
-    /// and Templates come in the same call to tell notables apart.
+    /// up to `searchFetch` matches from match `start` on (see `SearchPage`), or nil if the search
+    /// failed. Categories and Templates come in the same call to tell notables apart.
     /// Without `variants` only that last name is matched; with it, WikiTree also matches names it
     /// counts as variants (George Beacall also finds Georg Bickel and Johann Georg Büchel).
-    func search(_ text: String, start: Int = 0, variants: Bool, done: @escaping ([Person]?, Int) -> Void) {
+    ///
+    /// It searches as the logged-in member (see `WikiTreeAPI`), so private profiles that member
+    /// may see are listed too.
+    func search(_ text: String, start: Int = 0, variants: Bool, done: @escaping (SearchPage?) -> Void) {
         let query = NameSearch(text)
-        var parts = URLComponents(string: "https://api.wikitree.com/api.php")!
-        parts.queryItems = [
+        let items: [URLQueryItem] = [
             URLQueryItem(name: "action", value: "searchPerson"),
-            URLQueryItem(name: "appId", value: "TreeAppsMobile"),
             URLQueryItem(name: "fields", value: "Name,FirstName,RealName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthLocation,Categories,Templates"),
             URLQueryItem(name: "limit", value: String(Self.searchFetch)),
             URLQueryItem(name: "start", value: String(start)),
             URLQueryItem(name: "LastName", value: query.last),
             URLQueryItem(name: "FirstName", value: query.first),
         ] + (variants ? [] : [URLQueryItem(name: "skipVariants", value: "1")]) + query.queryItems
-        guard let url = parts.url else { return done(nil, 0) }
-        URLSession.shared.dataTask(with: url) { data, _, _ in
-            var people: [Person]?
-            var total = 0
-            if let data, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-               let result = list.first {
-                total = result["total"] as? Int ?? 0
-                people = (result["matches"] as? [[String: Any]] ?? []).compactMap { p in
-                    guard let id = p["Name"] as? String, !id.isEmpty, let found = Self.describe(p) else { return nil }
-                    let detail = [found.dates, p["BirthLocation"] as? String ?? ""].filter { !$0.isEmpty }
-                    return Person(id: id, name: found.name, dates: detail.joined(separator: "  ·  "),
-                                  notable: Notable.from(p))
-                }
+        Task { @MainActor in
+            var cookie: String?
+            if !loggingOut { cookie = await WikiTreeAPI.cookie() }
+            guard let result = await WikiTreeAPI.call(items, cookie: cookie, accept: { $0["matches"] is [[String: Any]] })?.json,
+                  let sent = result["matches"] as? [[String: Any]] else { return done(nil) }
+            let people: [Person] = sent.compactMap { p in
+                guard let id = p["Name"] as? String, !id.isEmpty, let found = Self.describe(p) else { return nil }
+                let detail = [found.dates, p["BirthLocation"] as? String ?? ""].filter { !$0.isEmpty }
+                return Person(id: id, name: found.name, dates: detail.joined(separator: "  ·  "),
+                              notable: Notable.from(p))
             }
-            DispatchQueue.main.async { done(people, total) }
-        }.resume()
+            done(SearchPage(people: people, received: sent.count, total: result["total"] as? Int ?? 0))
+        }
     }
 
     /// The matches to list: notables first (highest rank first), then the first `others` of the
@@ -323,13 +437,7 @@ final class PeopleStore: ObservableObject {
         return notables + list.filter { $0.notable == nil }.prefix(others)
     }
 
-    /// "Donald Cameron" and "1841–1878" from a getProfile result.
-    private static func describe(_ data: Data) -> (name: String, dates: String)? {
-        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-              let p = list.first?["profile"] as? [String: Any] else { return nil }
-        return describe(p)
-    }
-
+    /// "Donald Cameron" and "1841–1878" from a profile the API sent.
     static func describe(_ p: [String: Any]) -> (name: String, dates: String)? {
         func text(_ key: String) -> String { p[key] as? String ?? "" }
         let first = text("RealName").isEmpty ? text("FirstName") : text("RealName")
@@ -430,6 +538,9 @@ struct PeopleView: View {
     /// in all, how many of those that are not notable are listed, and how they were found.
     @State private var found: [Person] = []
     @State private var foundTotal = 0
+    /// How many matches WikiTree has sent so far, and how many of those were private, so not in `found`.
+    @State private var foundReceived = 0
+    @State private var foundHidden = 0
     @State private var othersShown = PeopleStore.searchLimit
     @State private var foundBy: (query: NameSearch, variants: Bool, placeDropped: Bool)?
     @State private var loadingMore = false
@@ -1158,9 +1269,9 @@ struct PeopleView: View {
     /// ways), and the list says so. A place is easily misheard or spelled another way, so when
     /// still nobody matches with it, the search is tried once more without it, and says so.
     private func search(_ run: Int, _ text: String, _ query: NameSearch, placeDropped: Bool, variants: Bool = false) {
-        store.search(query.text, variants: variants) { list, total in
+        store.search(query.text, variants: variants) { page in
             guard run == searchRun else { return }
-            if let list, list.isEmpty {
+            if let page, page.received == 0 {
                 if !variants { return search(run, text, query, placeDropped: placeDropped, variants: true) }
                 if !query.bornPlace.isEmpty || !query.diedPlace.isEmpty {
                     var anywhere = query
@@ -1169,13 +1280,15 @@ struct PeopleView: View {
                     return search(run, text, anywhere, placeDropped: true, variants: false)
                 }
             }
-            guard let list else {
+            guard let page else {
                 matches = []
                 searchNote = String(localized: "The search did not work. Check the connection and try again.")
                 return
             }
-            found = list
-            foundTotal = total
+            found = page.people
+            foundTotal = page.total
+            foundReceived = page.received
+            foundHidden = page.hidden
             othersShown = PeopleStore.searchLimit
             foundBy = (query, variants, placeDropped)
             showMatches(text)
@@ -1186,46 +1299,53 @@ struct PeopleView: View {
     private func showMatches(_ text: String = "") {
         guard let by = foundBy else { return }
         matches = PeopleStore.ranked(found, others: othersShown)
-        if matches.isEmpty {
-            searchNote = by.query.hasMore || by.placeDropped
+        var note: String?
+        if matches.isEmpty, foundHidden > 0 {
+            note = nil
+        } else if matches.isEmpty {
+            note = by.query.hasMore || by.placeDropped
                 ? String(localized: "Nobody found for “\(text)”. Try without the year or place.")
                 : String(localized: "Nobody found for “\(text)”. Try a first name and a last name.")
         } else if by.placeDropped {
-            searchNote = String(localized: "Nobody matched that place, so these matches are from any place.")
+            note = String(localized: "Nobody matched that place, so these matches are from any place.")
         } else if by.variants {
-            searchNote = String(localized: "Nobody has that last name exactly, so these include other spellings of it.")
-        } else if foundTotal > matches.count {
-            searchNote = by.query.first.isEmpty
+            note = String(localized: "Nobody has that last name exactly, so these include other spellings of it.")
+        } else if foundTotal > matches.count + foundHidden {
+            note = by.query.first.isEmpty
                 ? String(localized: "Showing \(matches.count) of \(foundTotal). Add a first name to narrow it down.")
                 : by.query.born.isEmpty && by.query.bornPlace.isEmpty
                 ? String(localized: "Showing \(matches.count) of \(foundTotal). Add a birth year or place to narrow it down.")
                 : String(localized: "Showing \(matches.count) of \(foundTotal).")
-        } else {
-            searchNote = nil
         }
+        let privacy = foundHidden > 0 ? String(localized: "Not shown due to privacy: \(foundHidden)") : nil
+        let notes = [note, privacy].compactMap { $0 }
+        searchNote = notes.isEmpty ? nil : notes.joined(separator: "\n")
     }
 
     private var canShowMore: Bool {
-        foundBy != nil && !matches.isEmpty && (found.filter { $0.notable == nil }.count > othersShown || found.count < foundTotal)
+        foundBy != nil && (!matches.isEmpty || foundHidden > 0)
+            && (found.filter { $0.notable == nil }.count > othersShown || foundReceived < foundTotal)
     }
 
     /// List more matches: those already fetched first, then the next page from WikiTree.
     private func showMore() {
         guard let by = foundBy, !loadingMore else { return }
         let others = found.filter { $0.notable == nil }.count
-        if others >= othersShown + PeopleStore.searchLimit || found.count >= foundTotal {
+        if others >= othersShown + PeopleStore.searchLimit || foundReceived >= foundTotal {
             othersShown += PeopleStore.searchLimit
             return showMatches()
         }
         let run = searchRun
         loadingMore = true
-        store.search(by.query.text, start: found.count, variants: by.variants) { list, _ in
+        store.search(by.query.text, start: foundReceived, variants: by.variants) { page in
             guard run == searchRun else { return }
             loadingMore = false
             let known = Set(found.map { $0.id.lowercased() })
-            let more = (list ?? []).filter { !known.contains($0.id.lowercased()) }
+            let more = (page?.people ?? []).filter { !known.contains($0.id.lowercased()) }
             // Nothing new: the total was larger than what WikiTree will hand out, so stop here.
-            if more.isEmpty, list != nil { foundTotal = found.count }
+            if page?.received == 0 { foundTotal = foundReceived }
+            foundReceived += page?.received ?? 0
+            foundHidden += page?.hidden ?? 0
             found += more
             othersShown += PeopleStore.searchLimit
             showMatches()

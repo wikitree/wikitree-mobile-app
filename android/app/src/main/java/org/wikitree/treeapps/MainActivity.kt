@@ -1043,6 +1043,7 @@ class MainActivity : Activity() {
         if (people.loggingOut) return
         // The start screen, if showing, turns into the login button at once.
         people.loggingOut = true
+        people.forgetPrivate()
         people.onChange?.invoke()
         if (started) showHome()
         forgetSaved()

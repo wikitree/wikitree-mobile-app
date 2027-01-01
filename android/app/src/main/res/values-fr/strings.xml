@@ -185,5 +185,6 @@
     <string name="find_variants">Personne n’a exactement ce nom de famille, ces résultats incluent donc d’autres orthographes.</string>
     <string name="find_more_year">%1$d sur %2$d affichés. Ajoutez une année ou un lieu de naissance pour affiner.</string>
     <string name="find_more_count">%1$d sur %2$d affichés.</string>
+    <string name="find_private">Non affichés pour des raisons de confidentialité : %1$d</string>
     <string name="seen_suggestions">De vos Tree Apps</string>
 </resources>
