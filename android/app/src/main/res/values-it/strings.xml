@@ -185,5 +185,6 @@
     <string name="find_variants">Nessuno ha esattamente quel cognome, quindi sono incluse altre grafie.</string>
     <string name="find_more_year">Visualizzati %1$d di %2$d. Aggiungi un anno o un luogo di nascita per restringere.</string>
     <string name="find_more_count">Visualizzati %1$d di %2$d.</string>
+    <string name="find_private">Non mostrati per motivi di privacy: %1$d</string>
     <string name="seen_suggestions">Dalle tue Tree Apps</string>
 </resources>

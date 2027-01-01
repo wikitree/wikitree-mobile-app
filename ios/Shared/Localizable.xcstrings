@@ -3313,6 +3313,46 @@
         }
       }
     },
+    "Not shown due to privacy: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aus Datenschutzgründen nicht angezeigt: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No se muestran por privacidad: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non affichés pour des raisons de confidentialité : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non mostrati per motivi di privacy: %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Niet getoond vanwege privacy: %lld"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Visas inte av integritetsskäl: %lld"
+          }
+        }
+      }
+    },
     "Notable": {
       "localizations": {
         "de": {

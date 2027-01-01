@@ -109,6 +109,9 @@ class PeopleDialog(
     /** The last name search: every match fetched so far (in WikiTree's order), how many there are in all, how many of those that are not notable are listed, and how they were found. */
     private var found: List<Person> = emptyList()
     private var foundTotal = 0
+    /** How many matches WikiTree has sent so far, and how many of those were private, so not in [found]. */
+    private var foundReceived = 0
+    private var foundHidden = 0
     private var othersShown = PeopleStore.SEARCH_LIMIT
     private var foundBy: FoundBy? = null
     private var loadingMore = false
@@ -599,10 +602,10 @@ class PeopleDialog(
      * nobody matches with it, the search is tried once more without it, and says so.
      */
     private fun search(run: Int, text: String, query: NameSearch, placeDropped: Boolean, variants: Boolean = false) {
-        store.search(query.text(), variants = variants) { page, total ->
+        store.search(query.text(), variants = variants) { page ->
             if (run != searchRun) return@search
             val hasPlace = query.bornPlace.isNotEmpty() || query.diedPlace.isNotEmpty()
-            if (page != null && page.isEmpty()) {
+            if (page != null && page.received == 0) {
                 if (!variants) {
                     search(run, text, query, placeDropped, variants = true)
                     return@search
@@ -616,8 +619,10 @@ class PeopleDialog(
                 matches = emptyList()
                 searchNote = activity.getString(R.string.find_failed)
             } else {
-                found = page
-                foundTotal = total
+                found = page.people
+                foundTotal = page.total
+                foundReceived = page.received
+                foundHidden = page.hidden
                 othersShown = PeopleStore.SEARCH_LIMIT
                 foundBy = FoundBy(query, variants, placeDropped)
                 showMatches(text)
@@ -631,28 +636,31 @@ class PeopleDialog(
     private fun showMatches(text: String = "") {
         val by = foundBy ?: return
         matches = PeopleStore.ranked(found, othersShown).map { it.copy(view = currentView) }
-        searchNote = when {
+        val note = when {
+            matches.isEmpty() && foundHidden > 0 -> null
             matches.isEmpty() -> activity.getString(if (by.query.hasMore || by.placeDropped) R.string.find_none_more else R.string.find_none, text)
             by.placeDropped -> activity.getString(R.string.find_any_place)
             by.variants -> activity.getString(R.string.find_variants)
-            foundTotal > matches.size -> when {
+            foundTotal > matches.size + foundHidden -> when {
                 by.query.first.isEmpty() -> activity.getString(R.string.find_more, matches.size, foundTotal)
                 by.query.born.isEmpty() && by.query.bornPlace.isEmpty() -> activity.getString(R.string.find_more_year, matches.size, foundTotal)
                 else -> activity.getString(R.string.find_more_count, matches.size, foundTotal)
             }
             else -> null
         }
+        val privacy = if (foundHidden > 0) activity.getString(R.string.find_private, foundHidden) else null
+        searchNote = listOfNotNull(note, privacy).joinToString("\n").ifEmpty { null }
     }
 
-    private fun canShowMore() = foundBy != null && matches.isNotEmpty() &&
-        (found.count { it.notable == null } > othersShown || found.size < foundTotal)
+    private fun canShowMore() = foundBy != null && (matches.isNotEmpty() || foundHidden > 0) &&
+        (found.count { it.notable == null } > othersShown || foundReceived < foundTotal)
 
     /** List more matches: those already fetched first, then the next page from WikiTree. */
     private fun showMore() {
         val by = foundBy ?: return
         if (loadingMore) return
         val others = found.count { it.notable == null }
-        if (others >= othersShown + PeopleStore.SEARCH_LIMIT || found.size >= foundTotal) {
+        if (others >= othersShown + PeopleStore.SEARCH_LIMIT || foundReceived >= foundTotal) {
             othersShown += PeopleStore.SEARCH_LIMIT
             showMatches()
             refresh()
@@ -661,13 +669,15 @@ class PeopleDialog(
         val run = searchRun
         loadingMore = true
         refresh()
-        store.search(by.query.text(), start = found.size, variants = by.variants) { page, _ ->
+        store.search(by.query.text(), start = foundReceived, variants = by.variants) { page ->
             if (run != searchRun) return@search
             loadingMore = false
             val known = found.map { it.id.lowercase() }.toSet()
-            val more = page.orEmpty().filter { it.id.lowercase() !in known }
+            val more = page?.people.orEmpty().filter { it.id.lowercase() !in known }
             // Nothing new: the total was larger than what WikiTree will hand out, so stop here.
-            if (more.isEmpty() && page != null) foundTotal = found.size
+            if (page?.received == 0) foundTotal = foundReceived
+            foundReceived += page?.received ?: 0
+            foundHidden += page?.hidden ?: 0
             found = found + more
             othersShown += PeopleStore.SEARCH_LIMIT
             showMatches()

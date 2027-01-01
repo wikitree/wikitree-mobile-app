@@ -185,5 +185,6 @@
     <string name="find_variants">Nadie tiene exactamente ese apellido, así que se incluyen otras grafías.</string>
     <string name="find_more_year">Se muestran %1$d de %2$d. Añade un año o lugar de nacimiento para acotar.</string>
     <string name="find_more_count">Se muestran %1$d de %2$d.</string>
+    <string name="find_private">No se muestran por privacidad: %1$d</string>
     <string name="seen_suggestions">De tus Tree Apps</string>
 </resources>
