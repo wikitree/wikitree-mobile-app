@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import LinkPresentation
+import SwiftUI
 import UIKit
 import WebKit
 
@@ -42,7 +43,7 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     @Published var failed = false
     /// The address whose load failed, so Retry goes back to where the user was.
     private var failedURL: URL?
-    /// A page shown in a browser sheet over the tree (profiles, sources, help pages).
+    /// A page shown full screen over the tree (profiles, sources, help pages).
     @Published var sheet: SheetURL?
     /// False while the start screen is up after a fresh launch: nothing has been loaded yet.
     @Published var started = false
@@ -326,17 +327,60 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         top.present(sheet, animated: true)
     }
 
+    /// The link last opened from another app, and when.
+    private var linkOpened: (url: URL, at: Date)?
+
+    /// Show a page from a link in another app over whatever is on screen: a chart, the start
+    /// screen, the People screen or another page. Done goes back to that. Presented here and not
+    /// through `sheet`, as SwiftUI shows nothing from a view that is already presenting something.
+    private func showLink(_ url: URL, tries: Int = 20) {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState != .background && $0.activationState != .unattached }),
+              var top = (scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first)?.rootViewController,
+              top.viewIfLoaded?.window != nil || top.presentedViewController != nil,
+              !top.isBeingPresented else { return retryLink(url, tries) }
+        while let next = top.presentedViewController {
+            // Something is on its way in or out: wait for it, or the page would go with it.
+            if next.isBeingPresented || next.isBeingDismissed { return retryLink(url, tries) }
+            top = next
+        }
+        let page = UIHostingController(rootView: PageSheet(url: url))
+        page.modalPresentationStyle = .fullScreen
+        top.present(page, animated: true)
+    }
+
+    /// The app is still starting, or a screen is opening or closing: try again in a moment.
+    private func retryLink(_ url: URL, _ tries: Int) {
+        guard tries > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.showLink(url, tries: tries - 1) }
+    }
+
+    /// A chart was asked for from outside the app: close any page that would cover it.
+    func closePages() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                var controller = window.rootViewController
+                while let c = controller, !(c.presentedViewController is UIHostingController<PageSheet>) {
+                    controller = c.presentedViewController
+                }
+                // (takes every page opened over it along too)
+                controller?.dismiss(animated: false)
+            }
+        }
+        sheet = nil
+    }
+
     func open(_ url: URL) {
-        // A profile link (/wiki/Windsor-1): show that person in the current Tree App.
-        if let id = Self.profileId(url) {
-            jump(id: id, view: "")
-            return
-        }
         guard Self.isTreeApps(url) else {
-            // Some other wikitree.com page that iOS handed over: show it over the tree.
-            if url.host == Self.siteHost { sheet = SheetURL(url: url) }
+            // A profile (/wiki/Windsor-1) or another wikitree.com page: show the page itself.
+            guard url.host == Self.siteHost else { return }
+            // iOS can hand over one tap twice (to the scene delegate and to SwiftUI).
+            if let last = linkOpened, last.url == url, Date().timeIntervalSince(last.at) < 2 { return }
+            linkOpened = (url, Date())
+            showLink(url)
             return
         }
+        closePages()
         let link = Self.hashValues(url)
         addToTrail(link["name"] ?? "", link["view"] ?? viewKey)
         started = true
@@ -558,7 +602,7 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         }
         // Tree Apps pages always stay in the app. So do redirects and form posts: the Apps login
         // goes to api.wikitree.com and back, and may pass through the WikiTree site login page.
-        // Only a link tapped on a Tree App page opens in the browser sheet, so closing the sheet
+        // Only a link tapped on a Tree App page opens over the tree, so closing that page
         // returns to the tree exactly as it was.
         let fromTreeApp = webView.url.map(Self.isTreeApps) ?? false
         if action.navigationType == .linkActivated, fromTreeApp, !Self.isTreeApps(url) {
@@ -647,7 +691,7 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
     // MARK: WKUIDelegate
 
-    /// Links that ask for a new window (target="_blank", window.open) open in the browser sheet.
+    /// Links that ask for a new window (target="_blank", window.open) open in a page over the tree.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url, url.scheme == "http" || url.scheme == "https" {
@@ -662,16 +706,7 @@ final class ShellModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
     // MARK: Helpers
 
-    /// The WikiTree ID in a profile link such as https://www.wikitree.com/wiki/Windsor-1, or nil.
-    /// A colon means a Help:, Space: or Category: page, not a person.
-    private static func profileId(_ url: URL) -> String? {
-        let parts = url.pathComponents
-        guard url.host == siteHost, parts.count == 3, parts[1] == "wiki",
-              parts[2].range(of: #"^[^:/]+-\d+$"#, options: .regularExpression) != nil else { return nil }
-        return parts[2]
-    }
-
-    private static func isTreeApps(_ url: URL) -> Bool {
+    static func isTreeApps(_ url: URL) -> Bool {
         url.host == siteHost && url.path.hasPrefix("/apps")
     }
 

@@ -110,7 +110,8 @@ struct ContentView: View {
         .onAppear(perform: runQuickAction)
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.chosen)) { _ in runQuickAction() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in collectPeople() }
-        .sheet(item: $shell.sheet) { item in
+        // Full screen, as on Android: on an iPad a sheet is a box floating over the app.
+        .fullScreenCover(item: $shell.sheet) { item in
             PageSheet(url: item.url, listen: item.listen)
         }
         .onAppear { Rotation.apply(for: shell.started ? shell.viewKey : "") }
@@ -297,13 +298,15 @@ struct ContentView: View {
     private func runQuickAction() {
         if let link = QuickAction.pendingLink {
             QuickAction.pendingLink = nil
-            showingPeople = false
+            // (a profile opens over whatever is showing; a chart is under it all)
+            if ShellModel.isTreeApps(link) { showingPeople = false }
             shell.open(link)
         }
         guard let item = QuickAction.pending else { return }
         QuickAction.pending = nil
         if item.type == QuickAction.person, let id = item.userInfo?["id"] as? String {
             showingPeople = false
+            shell.closePages()
             shell.jump(id: id, view: item.userInfo?["view"] as? String ?? "")
         } else {
             if !shell.started { shell.start() }
@@ -335,9 +338,9 @@ private struct WebViewHolder: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
-/// A page in a sheet over the app (a profile, a source, a help page); closing it returns to where
+/// A page full screen over the app (a profile, a source, a help page); closing it returns to where
 /// the app was. wikitree.com pages open in the app's own web view, which shares the member's
-/// WikiTree login; other sites open in a Safari sheet.
+/// WikiTree login; other sites open in a Safari view.
 struct PageSheet: View {
     let url: URL
     /// Read the profile's biography aloud as soon as it opens.
@@ -433,9 +436,9 @@ private struct WikiTreeSheet: View {
                 }
         }
         .tint(.white)
-        // WBE's settings in a sheet of their own; if anything changed there, this page reloads so
+        // WBE's settings in a page of their own; if anything changed there, this page reloads so
         // the change shows.
-        .sheet(isPresented: $page.showingWbeSettings, onDismiss: {
+        .fullScreenCover(isPresented: $page.showingWbeSettings, onDismiss: {
             if Wbe.shared.settingsChanges != settingsChangesBefore { page.webView.reload() }
         }) {
             WikiTreeSheet(url: Wbe.optionsURL)

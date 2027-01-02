@@ -549,7 +549,7 @@ struct PeopleView: View {
     @State private var seenSuggestions: [Relative] = []
     @StateObject private var voice = VoiceListener()
     @State private var allBirthdays = false
-    /// A profile on www.wikitree.com, shown in a sheet with the member's WikiTree login.
+    /// A profile on www.wikitree.com, shown full screen with the member's WikiTree login.
     @State private var profile: ShellModel.SheetURL?
     @State private var loggingIn = false
     /// Finishes a login that stopped halfway, unseen, while the start screen offers to log in.
@@ -563,16 +563,6 @@ struct PeopleView: View {
     /// Whom the start screen's Tree Apps list is for: the last person shown, else the member.
     private var appsFor: String { currentId.isEmpty ? store.me?.id ?? "" : currentId }
 
-    /// Genie on an iPad: shown full screen rather than in a sheet (see `body`).
-    private var genieFullScreen: Binding<ShellModel.SheetURL?> {
-        Binding(get: { profile?.genie != nil && !Rotation.isPhone ? profile : nil },
-                set: { profile = $0 })
-    }
-    /// Everything else in `profile` (and Genie on a phone, where a sheet already fills the screen).
-    private var pageInSheet: Binding<ShellModel.SheetURL?> {
-        Binding(get: { profile?.genie != nil && !Rotation.isPhone ? nil : profile },
-                set: { profile = $0 })
-    }
     private func profileClosed() {
         if start != nil { store.findMe() }
         // (a key may have been added in WBE's settings meanwhile)
@@ -780,12 +770,9 @@ struct PeopleView: View {
             }
         }
         .tint(wtAccent)
-        .sheet(item: pageInSheet, onDismiss: profileClosed) {
-            PageSheet(url: $0.url, listen: $0.listen, genie: $0.genie, genieHelp: $0.genieHelp)
-        }
-        // On an iPad a sheet is a box in the middle of the screen, so Genie covers the whole
-        // screen instead, as it does on a phone (its × or Done closes it).
-        .fullScreenCover(item: genieFullScreen, onDismiss: profileClosed) {
+        // Full screen: on an iPad a sheet is a box in the middle of the screen (Done, or Genie's ×,
+        // closes it).
+        .fullScreenCover(item: $profile, onDismiss: profileClosed) {
             PageSheet(url: $0.url, listen: $0.listen, genie: $0.genie, genieHelp: $0.genieHelp)
         }
         .sheet(isPresented: $showingGenieHelp, onDismiss: {
@@ -1005,7 +992,7 @@ struct PeopleView: View {
     /// `kind` marks a row of the Anniversaries section: "b." or "d." in place of the person icon.
     private func row(_ p: Person, match: Bool = false, kind: Anniversary.Kind? = nil, inRecent: Bool = false) -> some View {
         HStack {
-            // The person's profile on www.wikitree.com, in a sheet with the member's login.
+            // The person's profile on www.wikitree.com, full screen with the member's login.
             Button {
                 let id = p.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? p.id
                 if let url = URL(string: "https://www.wikitree.com/wiki/" + id) { profile = .init(url: url) }
@@ -1434,7 +1421,7 @@ struct LoginView: View {
         .onDisappear { login.cancel() }
         .tint(wtAccent)
         // WikiTree's page logs in to the site only, so the Tree Apps part follows when it closes.
-        .sheet(item: $webPage, onDismiss: { login.finishApps { _ in dismiss() } }) { PageSheet(url: $0.url) }
+        .fullScreenCover(item: $webPage, onDismiss: { login.finishApps { _ in dismiss() } }) { PageSheet(url: $0.url) }
     }
 
     private func go() {
