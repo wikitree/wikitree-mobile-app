@@ -794,6 +794,10 @@
         " html[data-wt-view=oneNameTrees] #view-container { flex: 1 1 0; min-height: 0 !important; height: auto !important; overflow: auto; position: relative; }" +
         " }";
 
+    // One Name Trees has a "----" button of its own that folds its options away. The shell's
+    // controls button already does that, and this one vanishes along with the options.
+    CSS += " html[data-wt-view=oneNameTrees] #toggleOptions { display: none !important; }";
+
     // Generational Statistics on phones: the Max Generations / Options panel is hidden with the
     // other controls (see CONTROLS), and the view is exactly the screen rather than tree.css's
     // 1000px. The statistics table is about 1030px wide, so it scrolls sideways on its own and
