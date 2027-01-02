@@ -766,9 +766,18 @@ extension ShellModel {
     /// The whole chart as a picture, without the app's controls (see ChartCapture), handed to
     /// `done`. Nothing happens if not even the screen could be had.
     func captureWholeChart(_ done: @escaping (UIImage) -> Void) {
-        webView.takeSnapshot(with: nil) { [weak self] screen, _ in
-            guard let self, let screen else { return }
-            ChartCapture(webView: self.webView, screen: screen, done: done).start()
+        // The keyboard makes the web view shorter. Left open, it would close during the capture
+        // and the web view would be put back at the short height, so close it first and wait for
+        // the web view to have its own size again.
+        let keyboard = webView.window.map {
+            $0.keyboardLayoutGuide.layoutFrame.height > $0.safeAreaInsets.bottom + 1
+        } ?? false
+        webView.endEditing(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (keyboard ? 0.6 : 0)) { [weak self] in
+            self?.webView.takeSnapshot(with: nil) { [weak self] screen, _ in
+                guard let self, let screen else { return }
+                ChartCapture(webView: self.webView, screen: screen, done: done).start()
+            }
         }
     }
 }
@@ -787,6 +796,11 @@ private final class ChartCapture {
     private let screen: UIImage
     private let done: (UIImage) -> Void
     private let oldFrame: CGRect
+    /// How far the page was zoomed in, and where it was then, to go back to afterwards.
+    private let oldZoom: CGFloat
+    private let oldOffset: CGPoint
+    /// How many more times to zoom out during the capture, so that it can't go on for ever.
+    private var zoomOutsLeft = 6
     private var cover: UIImageView?
     private var finished = false
     /// Kept alive by itself until it has finished.
@@ -802,6 +816,8 @@ private final class ChartCapture {
         self.screen = screen
         self.done = done
         oldFrame = webView.frame
+        oldZoom = webView.scrollView.zoomScale
+        oldOffset = webView.scrollView.contentOffset
     }
 
     func start() {
@@ -817,8 +833,28 @@ private final class ChartCapture {
         }
         // If anything hangs, the screen picture is shared after a while all the same.
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.finish(nil) }
-        ask("begin") { [self] size in
-            if let size { grow(size, pass: 0) } else { finish(nil) }
+        zoomOut { [self] _ in
+            ask("begin") { [self] size in
+                if let size { grow(size, pass: 0) } else { finish(nil) }
+            }
+        }
+    }
+
+    /// The zoom at which the page's pixels are points: 1, unless the page does not go that low.
+    private var plainZoom: CGFloat { max(1, webView.scrollView.minimumZoomScale) }
+    private var zoomedIn: Bool { webView.scrollView.zoomScale > plainZoom + 0.01 }
+
+    /// Zoom the page out if it is zoomed in, by the user or by the web view itself when its size
+    /// changes, then go on, saying whether it had to. Zoomed in, the page takes its window to be
+    /// only as big as the part on screen, and that part is all the snapshot would hold.
+    private func zoomOut(_ next: @escaping (Bool) -> Void) {
+        guard !finished else { return }
+        guard zoomedIn, zoomOutsLeft > 0 else { return next(false) }
+        zoomOutsLeft -= 1
+        webView.scrollView.zoomScale = plainZoom
+        // The page hears of it a moment later, and may not have taken it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.layoutDelay) { [self] in
+            zoomOut { _ in next(true) }
         }
     }
 
@@ -828,14 +864,21 @@ private final class ChartCapture {
         guard !finished else { return }
         webView.frame = CGRect(origin: oldFrame.origin, size: size)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.layoutDelay) { [self] in
-            ask("fit") { [self] need in
-                guard let need else { return finish(nil) }
-                if pass < 3, abs(need.width - size.width) > 2 || abs(need.height - size.height) > 2 {
-                    // A list that grew taller when it got wider (or the like): grow again.
-                    grow(need, pass: pass + 1)
-                } else {
-                    // Let the page draw the chart where it was moved to.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.drawDelay) { [self] in draw() }
+            zoomOut { [self] _ in
+                ask("fit") { [self] need in
+                    guard let need else { return finish(nil) }
+                    if pass < 3, abs(need.width - size.width) > 2 || abs(need.height - size.height) > 2 {
+                        // A list that grew taller when it got wider (or the like): grow again.
+                        grow(need, pass: pass + 1)
+                    } else {
+                        // Let the page draw the chart where it was moved to.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + Self.drawDelay) { [self] in
+                            // If it zoomed in meanwhile, fit the chart again once it is back out.
+                            zoomOut { [self] had in
+                                if had { grow(size, pass: pass) } else { draw() }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -865,10 +908,32 @@ private final class ChartCapture {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.layoutDelay) { [self] in
             webView.evaluateJavaScript("window.__wtShellCapture && __wtShellCapture('end')")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [self] in
-                cover?.removeFromSuperview()
-                me = nil
+                if oldZoom > plainZoom + 0.01 || zoomedIn { zoomBack(tries: 3) } else { uncover() }
             }
         }
+    }
+
+    /// Zoom to what the user had before, and go back to where they were. One step at a time, as the
+    /// web view drops a zoom that is set while the page is being laid out, and a place that is set
+    /// along with the zoom.
+    private func zoomBack(tries: Int) {
+        let scroll = webView.scrollView
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.layoutDelay) { [self] in
+            scroll.zoomScale = oldZoom
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.drawDelay) { [self] in
+                if abs(scroll.zoomScale - oldZoom) < 0.01 {
+                    scroll.contentOffset = oldOffset
+                } else if tries > 1 {
+                    return zoomBack(tries: tries - 1)
+                }
+                uncover()
+            }
+        }
+    }
+
+    private func uncover() {
+        cover?.removeFromSuperview()
+        me = nil
     }
 
     private func ask(_ step: String, answer: @escaping (CGSize?) -> Void) {
