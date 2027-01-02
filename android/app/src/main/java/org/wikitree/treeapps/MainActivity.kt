@@ -1160,7 +1160,7 @@ class MainActivity : Activity() {
         val menu = PopupMenu(this, anchor)
         val m = menu.menu
         if (currentId.isNotBlank()) m.add(0, 9, 0, R.string.menu_home)
-        m.add(0, 1, 0, if (loggedIn) R.string.menu_logout else R.string.menu_login)
+        if (!loggedIn) m.add(0, 1, 0, R.string.menu_login)
         m.add(0, 2, 1, R.string.menu_reload)
         if (currentId.isNotBlank()) m.add(0, 3, 2, R.string.menu_profile)
         if (currentId.isNotBlank()) m.add(0, 11, 2, R.string.menu_listen)
@@ -1176,6 +1176,7 @@ class MainActivity : Activity() {
                 .setChecked(prefs.getBoolean(KEY_HOME_LANDSCAPE, false))
         }
         m.add(0, 13, 6, R.string.menu_privacy)
+        if (loggedIn) m.add(0, 1, 6, R.string.menu_logout)
         // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
         m.add(0, 12, 6, appVersion(this)).isEnabled = false
         menu.setOnMenuItemClickListener {

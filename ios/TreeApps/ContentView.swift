@@ -214,13 +214,7 @@ struct ContentView: View {
                 if !shell.personId.isEmpty {
                     Button { shell.goHome() } label: { Label("Home", systemImage: "house") }
                 }
-                if shell.loggedIn {
-                    Button("Log out of WikiTree") {
-                        // The watchlist belongs to the member who is leaving, so it goes too.
-                        watchlist.clear()
-                        shell.logOut()
-                    }
-                } else {
+                if !shell.loggedIn {
                     // The same native form as the start screen's button.
                     Button("Log in to WikiTree") { showingLogin = true }
                 }
@@ -252,6 +246,13 @@ struct ContentView: View {
                     HomeLandscapeToggle()
                 }
                 Button("Privacy policy") { shell.openPrivacyPolicy() }
+                if shell.loggedIn {
+                    Button("Log out of WikiTree") {
+                        // The watchlist belongs to the member who is leaving, so it goes too.
+                        watchlist.clear()
+                        shell.logOut()
+                    }
+                }
                 // Greyed out at the bottom, so testers can say which build they have, e.g. "Version 1.0 (583420)".
                 Divider()
                 AppVersion.label

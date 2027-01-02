@@ -794,6 +794,10 @@
         " html[data-wt-view=oneNameTrees] #view-container { flex: 1 1 0; min-height: 0 !important; height: auto !important; overflow: auto; position: relative; }" +
         " }";
 
+    // One Name Trees has a "----" button of its own that folds its options away. The shell's
+    // controls button already does that, and this one vanishes along with the options.
+    CSS += " html[data-wt-view=oneNameTrees] #toggleOptions { display: none !important; }";
+
     // Generational Statistics on phones: the Max Generations / Options panel is hidden with the
     // other controls (see CONTROLS), and the view is exactly the screen rather than tree.css's
     // 1000px. The statistics table is about 1030px wide, so it scrolls sideways on its own and
@@ -2417,6 +2421,13 @@
         return x1 < x2 ? { left: x1, top: y1, width: x2 - x1, height: y2 - y1 } : null;
     }
 
+    // The size of the page's window. In a page that is zoomed in, WebKit's innerWidth and
+    // innerHeight are only the part on screen; the root element's size is always the whole window.
+    function captureView() {
+        var d = document.documentElement;
+        return { w: Math.max(innerWidth, d.clientWidth), h: Math.max(innerHeight, d.clientHeight) };
+    }
+
     // Scroll boxes big enough to be the app (a quarter of the screen or more) that have more in
     // them than shows, and the page itself.
     function captureScrollers() {
@@ -2424,7 +2435,7 @@
         // scrolls (Ahnentafel), rather than the page.
         var list = [document.scrollingElement || document.documentElement];
         if (document.body && list.indexOf(document.body) < 0) list.push(document.body);
-        var min = (innerWidth * innerHeight) / 4;
+        var view = captureView(), min = (view.w * view.h) / 4;
         [].forEach.call(document.querySelectorAll("main#main *"), function (e) {
             if (e.scrollHeight <= e.clientHeight + 2 && e.scrollWidth <= e.clientWidth + 2) return;
             if (e.clientWidth * e.clientHeight < min) return;
@@ -2436,15 +2447,15 @@
     }
 
     function captureNeed() {
-        var w = innerWidth, h = innerHeight;
+        var view = captureView(), w = view.w, h = view.h;
         if (capture.chart) {
             var c = capture.chart;
             var e = captureExtent(c), r = c.box.getBoundingClientRect();
             if (e) {
                 // Room for the whole chart at the size it is shown, plus whatever on the page is
                 // outside the chart's box (the app's own bars).
-                w = Math.max(w, e.width + 2 * CAPTURE_MARGIN + (innerWidth - r.width));
-                h = Math.max(h, e.height + 2 * CAPTURE_MARGIN + (innerHeight - r.height));
+                w = Math.max(w, e.width + 2 * CAPTURE_MARGIN + (view.w - r.width));
+                h = Math.max(h, e.height + 2 * CAPTURE_MARGIN + (view.h - r.height));
             }
         } else {
             var extraW = 0, extraH = 0;
@@ -2539,7 +2550,8 @@
         // the taller view no longer matches the phone media query: otherwise the page is 12px
         // wider than the view at every size, the view keeps growing to fit it and the right edge
         // is cut off (Family Timeline on iPhone).
-        if (innerWidth < 600 || innerHeight < 600) {
+        var view = captureView();
+        if (view.w < 600 || view.h < 600) {
             style.textContent +=
                 " main#main > .row { margin-left: 0 !important; margin-right: 0 !important; }" +
                 " main#main > .row > * { padding-left: 0 !important; padding-right: 0 !important; }";
