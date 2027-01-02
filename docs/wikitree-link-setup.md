@@ -4,8 +4,8 @@ The app is ready to open two kinds of wikitree.com link when they are tapped in 
 (an email, a message, a browser):
 
 - Tree Apps links: `https://www.wikitree.com/apps/...`
-- Profile links: `https://www.wikitree.com/wiki/Windsor-1` (the person opens in the Tree App
-  that was last used). Pages with a colon, such as `Help:`, `Space:` and `Category:`, are left
+- Profile links: `https://www.wikitree.com/wiki/Windsor-1` (the profile page opens, full screen in
+  the app; closing it leaves the app where it was, or on its start screen). Pages with a colon, such as `Help:`, `Space:` and `Category:`, are left
   to the browser.
 
 Android and iOS only hand such links to an app when the website says the app may have them.
@@ -80,7 +80,7 @@ that entitlement is removed for the build.
   After changing the file, `adb shell pm verify-app-links --re-verify org.wikitree.treeapps`
   and wait a minute.
 - `adb shell am start -a android.intent.action.VIEW -d "https://www.wikitree.com/wiki/Windsor-1"`
-  (no package name) should open the app on that person, with no chooser.
+  (no package name) should open that person's profile page in the app, with no chooser.
 - Or tap a profile link in an email.
 
 **iPhone**

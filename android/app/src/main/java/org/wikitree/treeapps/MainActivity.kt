@@ -187,7 +187,16 @@ class MainActivity : Activity() {
         // link, then again with the intent the old task was opened with. The second start must
         // not put the start screen over the link, so it just loads what the link chose.
         val afterLink = android.os.SystemClock.elapsedRealtime() - lastLinkAt < 10_000
-        if (link != null) {
+        // (a profile link's page is opened again for as long as it has not been closed)
+        val profile = if (link != null) link.takeIf { profileId(it) != null } else lastProfile.takeIf { !people }
+        lastProfile = profile
+        if (profile != null) {
+            // A profile link: that page, over the start screen.
+            web.post {
+                showStart()
+                showProfileLink(profile)
+            }
+        } else if (link != null) {
             lastLinkAt = android.os.SystemClock.elapsedRealtime()
             started = true
             openLink(link)
@@ -223,8 +232,16 @@ class MainActivity : Activity() {
             showPeople()
         }
         intent.data?.takeIf { isShellLink(it) }?.let {
-            leaveStart()
-            openLink(it)
+            if (profileId(it) != null) {
+                // (after the start screen, if onCreate has only just asked for that: not under it)
+                web.post { showProfileLink(it) }
+            } else {
+                // (nothing may cover the chart that was asked for)
+                WikiTreeSheet.closeAll(this)
+                peopleDialog?.dismiss()
+                leaveStart()
+                openLink(it)
+            }
         }
     }
 
@@ -275,6 +292,12 @@ class MainActivity : Activity() {
             // Once a week the watchlist is fetched again, quietly, if it has been loaded before.
             if (watchlist.fetchedAt != 0L && watchlist.isStale) it.loadWatchlist(watchlist, quiet = true)
         }
+    }
+
+    override fun onDestroy() {
+        // A page left open would stay counted as showing after this activity is gone.
+        WikiTreeSheet.closeAll(this)
+        super.onDestroy()
     }
 
     override fun onPause() {
@@ -329,19 +352,23 @@ class MainActivity : Activity() {
     }
 
     /**
+     * A profile link (/wiki/Windsor-1) from another app: show the page itself, over whatever is on
+     * screen (a chart, the start screen, the People screen). Closing it goes back to that.
+     */
+    private fun showProfileLink(uri: Uri) {
+        lastProfile = uri
+        WikiTreeSheet(this).show(uri) {
+            // (not when Android is replacing this activity: the next one opens the page again)
+            if (lastProfile == uri && !isFinishing && !isDestroyed) lastProfile = null
+        }
+    }
+
+    /**
      * Open a Tree Apps link. Its person and app are remembered first, because the site may send
      * the page to the login page and the return trip to the tree then uses them. If the Tree Apps
      * page is already open, a link that only differs in its #hash switches in place.
      */
     private fun openLink(uri: Uri) {
-        // A profile link (/wiki/Windsor-1) from outside: show that person in the current Tree App.
-        profileId(uri)?.let {
-            currentId = it
-            save()
-            updateBar()
-            show(it, currentView)
-            return
-        }
         readHash(uri)
         if (uri.fragment != null) addToTrail(currentId, currentView)
         pendingHash = uri.encodedFragment
@@ -1243,12 +1270,7 @@ class MainActivity : Activity() {
         openExternally(page ?: Uri.parse(startUrl()))
     }
 
-    private fun openExternally(uri: Uri) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: ActivityNotFoundException) {
-        }
-    }
+    private fun openExternally(uri: Uri) = openOutside(this, uri)
 
     /** Android 15 draws apps edge to edge; keep the bar and page clear of the status and nav bars. */
     private fun applySystemBarInsets(root: View) {
@@ -1278,6 +1300,9 @@ class MainActivity : Activity() {
         /** When this process last opened a link at start-up (elapsedRealtime), or 0. */
         private var lastLinkAt = 0L
 
+        /** The profile page a link from another app has open, or null. */
+        private var lastProfile: Uri? = null
+
         /** "Windsor-1": no colon (that would be a Help:, Space: or Category: page), then -number. */
         private val PROFILE_ID = Regex("[^:/]+-\\d+")
         private const val KEY_STARTED = "started"
@@ -1289,6 +1314,24 @@ class MainActivity : Activity() {
         /** The "Change person" home-screen shortcut opens the People screen. */
         private const val ACTION_PEOPLE = LinkActivity.ACTION_PEOPLE
 
+    }
+}
+
+/**
+ * Open an address outside the app. WikiTree's own go to the phone's browser by name: this app is
+ * set to open those links itself, so Android would hand them straight back.
+ */
+internal fun openOutside(activity: Activity, uri: Uri) {
+    val intent = Intent(Intent.ACTION_VIEW, uri)
+    val host = uri.host.orEmpty()
+    if (uri.scheme == "https" && (host == "wikitree.com" || host.endsWith(".wikitree.com"))) {
+        // What a browser answers to: any web address at all.
+        intent.selector = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+    }
+    try {
+        activity.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
     }
 }
 

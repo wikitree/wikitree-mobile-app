@@ -3,8 +3,6 @@ package org.wikitree.treeapps
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
 import android.text.TextUtils
 import android.util.TypedValue
@@ -53,6 +51,7 @@ class WikiTreeSheet(private val activity: Activity) {
         // Android ends the app if a window is opened over an activity that is gone.
         if (activity.isFinishing || activity.isDestroyed) return
         val dialog = Dialog(activity, R.style.AppDialog)
+        dialog.setOwnerActivity(activity)
         val green = activity.getColor(R.color.wt_green)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -296,6 +295,10 @@ class WikiTreeSheet(private val activity: Activity) {
         /** A page sheet is open (over a Tree App, the start screen or the People screen). */
         val isShowing get() = showing.isNotEmpty()
 
+        /** Close every page open over [activity] (a chart was asked for, or the activity is going). */
+        fun closeAll(activity: Activity) =
+            showing.filter { it.ownerActivity === activity }.asReversed().forEach { it.dismiss() }
+
         /**
          * Run [action] now, or once every open sheet has closed if one is showing; a later action
          * with the same [key] replaces a waiting one. Redrawing the start screen while a sheet is
@@ -374,12 +377,7 @@ class WikiTreeSheet(private val activity: Activity) {
         }
     }
 
-    private fun open(uri: Uri) {
-        try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: ActivityNotFoundException) {
-        }
-    }
+    private fun open(uri: Uri) = openOutside(activity, uri)
 
     private fun barButton(text: String, onClick: () -> Unit) = Button(activity, null, 0, R.style.BarButton).apply {
         this.text = text
